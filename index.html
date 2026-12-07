@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Lo Arcaya Pro v9.0.0 - Club Ecuestre</title>
+    <title>Lo Arcaya Pro v9.1.0 - Club Ecuestre</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
@@ -79,7 +79,7 @@
                         <h1 class="text-base font-black text-white tracking-tight leading-none">Lo Arcaya</h1>
                         <span id="cloudStatus" class="w-2 h-2 rounded-full bg-hipo-success inline-block shadow-[0_0_8px_#10b981]"></span>
                     </div>
-                    <span class="text-[10px] text-hipo-textMuted font-medium">Club Ecuestre • v9.0.0 Pro</span>
+                    <span class="text-[10px] text-hipo-textMuted font-medium">Club Ecuestre • v9.1.0 Pro</span>
                 </div>
             </div>
 
@@ -192,11 +192,12 @@
         <!-- SECCIÓN PERSONAS -->
         <main id="secPeople" class="space-y-3 hidden">
             <div class="flex justify-between items-center gap-2">
-                <div class="grid grid-cols-4 gap-1 bg-hipo-card p-1.5 rounded-xl border border-hipo-border text-[10px] flex-1">
+                <div class="grid grid-cols-5 gap-1 bg-hipo-card p-1.5 rounded-xl border border-hipo-border text-[9px] flex-1">
                     <button id="filterPeopleAll" class="py-1.5 rounded-lg font-bold bg-hipo-accent text-hipo-bg">Todos</button>
                     <button id="filterPeopleProp" class="py-1.5 rounded-lg font-bold bg-hipo-bg text-hipo-textMuted">Dueños</button>
                     <button id="filterPeopleAlum" class="py-1.5 rounded-lg font-bold bg-hipo-bg text-hipo-textMuted">Alumnos</button>
                     <button id="filterPeopleStaff" class="py-1.5 rounded-lg font-bold bg-hipo-bg text-hipo-textMuted">Staff</button>
+                    <button id="filterPeopleInactive" class="py-1.5 rounded-lg font-bold bg-hipo-bg text-hipo-textMuted">Inactivos</button>
                 </div>
                 <button onclick="openPersonaModal()" id="btnNewPersona" class="bg-hipo-accent hover:bg-hipo-accentHover text-hipo-bg font-black px-3 py-2.5 rounded-xl text-xs shrink-0 shadow-md">
                     ➕ Nueva Persona
@@ -538,6 +539,14 @@
                                 <input type="checkbox" id="chkEsStaff" class="accent-hipo-accent"> 🧑‍🔧 Staff
                             </label>
                         </div>
+                    </div>
+
+                    <div id="blockPActivo">
+                        <label class="block text-hipo-textMuted mb-0.5 font-bold">Estado de la persona</label>
+                        <select id="pActivo" class="w-full p-2 rounded-xl text-xs font-bold text-white border">
+                            <option value="true">✅ Activo</option>
+                            <option value="false">⏸ Inactivo (no puede entrar a la app)</option>
+                        </select>
                     </div>
 
                     <div id="blockStaff" class="border-t border-hipo-border/60 pt-2 space-y-2 hidden">
@@ -1043,6 +1052,9 @@
             filterPeopleProp: document.getElementById('filterPeopleProp'),
             filterPeopleAlum: document.getElementById('filterPeopleAlum'),
             filterPeopleStaff: document.getElementById('filterPeopleStaff'),
+            filterPeopleInactive: document.getElementById('filterPeopleInactive'),
+            pActivo: document.getElementById('pActivo'),
+            blockPActivo: document.getElementById('blockPActivo'),
             searchPersona: document.getElementById('searchPersona'),
             personasGrid: document.getElementById('personasGrid'),
             personaModal: document.getElementById('personaModal'),
@@ -1308,6 +1320,12 @@
                 return false;
             }
 
+            if (me.activo === false) {
+                await db.auth.signOut();
+                showLoginError('⏸ Tu acceso está desactivado. Habla con el administrador del club.');
+                return false;
+            }
+
             currentPersonaUser = me;
             currentRole = me.es_admin === true ? 'admin' : 'client';
             isAuthorizedTeacher = (me.es_staff && me.cargo_staff === 'Profesor');
@@ -1482,7 +1500,7 @@
                     dom.insJineteSelect.value = allowedJinetes[0].nombre;
                 }
             } else {
-                personas.forEach(p => {
+                personas.filter(p => p.activo !== false).forEach(p => {
                     const opt = document.createElement('option');
                     opt.value = p.nombre;
                     opt.textContent = p.nombre;
@@ -1967,6 +1985,13 @@
                         monto_max_emergencia: dom.chkEsPropietario.checked ? Number(dom.pMontoMax.value || 0) : 0,
                         nivel_hipico: dom.chkEsAlumno.checked ? dom.pNivel.value : null,
                     };
+                    if (personasTieneActivo()) {
+                        payload.activo = dom.pActivo.value !== 'false';
+                        const prev = personId ? personas.find(p => String(p.id) === String(personId)) : null;
+                        if (payload.activo === false && (!prev || prev.activo !== false)) {
+                            if (!confirm(`¿Dejar inactiva a ${payload.nombre}?\n\nNo podrá entrar a la app ni aparecerá en la lista de login. Sus caballos y su historial se mantienen. Puedes reactivarla cuando quieras.`)) return;
+                        }
+                    }
                 }
 
                 let savedPersonId = personId;
@@ -2116,6 +2141,7 @@
             dom.filterPeopleProp.addEventListener('click', () => setPeopleFilter('prop'));
             dom.filterPeopleAlum.addEventListener('click', () => setPeopleFilter('alum'));
             dom.filterPeopleStaff.addEventListener('click', () => setPeopleFilter('staff'));
+            dom.filterPeopleInactive.addEventListener('click', () => setPeopleFilter('inactive'));
             dom.searchPersona.addEventListener('input', renderPeople);
 
             dom.navDash.addEventListener('click', () => showSection('dash'));
@@ -2264,6 +2290,34 @@
             });
         }
 
+        // Elimina una campaña con todas sus dosis. Solo el administrador (la base también lo exige).
+        // OJO: no devuelve el cobro que ya se hizo a los caballos.
+        window.deleteCampaign = async function(campId) {
+            if (currentRole !== 'admin') return;
+            const camp = campaigns.find(c => c.id == campId);
+            if (!camp) return;
+            const details = campaignDetailsMap[campId] || [];
+            const applied = details.filter(d => d.aplicado).length;
+
+            let msg = `¿Eliminar la campaña "${camp.titulo}"?\n\nSe borrarán también sus ${details.length} registros de dosis.`;
+            if (applied > 0) {
+                msg += `\n\n⚠️ ${applied} dosis ya están aplicadas y cobradas. Eliminar la campaña NO devuelve ese cobro: el saldo de los caballos queda igual.`;
+            }
+            msg += `\n\nEsta acción no se puede deshacer.`;
+            if (!confirm(msg)) return;
+
+            // Primero las dosis (hijas) y después la campaña
+            const r1 = await db.from('campana_detalles').delete().eq('campana_id', campId);
+            if (r1.error) { alert("Error al borrar las dosis: " + r1.error.message); return; }
+            const r2 = await db.from('campanas_sanitarias').delete().eq('id', campId);
+            if (r2.error) { alert("Error al borrar la campaña: " + r2.error.message); return; }
+
+            const fs = document.getElementById('campaignFullscreenModal');
+            if (fs) fs.classList.add('hidden');
+            await fetchCloudData();
+            alert("🗑 Campaña eliminada.");
+        };
+
         function renderCampaigns() {
             dom.campaignsActiveList.innerHTML = '';
             dom.campaignsHistoryList.innerHTML = '';
@@ -2304,6 +2358,7 @@
                         </div>
                         <span class="text-[9px] font-bold px-2 py-0.5 rounded ${c.tipo === 'vacuna' ? 'bg-hipo-accent/20 text-hipo-accent border border-hipo-accent/30' : 'bg-hipo-purple/20 text-hipo-purple border border-hipo-purple/30'} uppercase">${esc(c.tipo)}</span>
                     </div>
+                    ${currentRole === 'admin' ? `<div class="text-right"><button type="button" onclick="event.stopPropagation(); deleteCampaign(${c.id})" class="text-[10px] font-bold px-2 py-1 rounded-lg bg-hipo-danger/15 text-hipo-danger border border-hipo-danger/40">🗑 Eliminar campaña</button></div>` : ''}
 
                     <div class="space-y-1">
                         <div class="flex justify-between text-[11px] font-bold">
@@ -2339,10 +2394,18 @@
                         </div>
                         <span class="bg-hipo-success/20 text-hipo-success border border-hipo-success/30 text-[9px] font-bold px-2 py-0.5 rounded">✔ COMPLETADA</span>
                     </div>
-                    <div class="text-right text-[10px] text-hipo-accent font-bold">Ver Historial Completo &rarr;</div>
+                    <div class="flex items-center justify-between">
+                        ${currentRole === 'admin' ? `<button type="button" onclick="event.stopPropagation(); deleteCampaign(${c.id})" class="text-[10px] font-bold px-2 py-1 rounded-lg bg-hipo-danger/15 text-hipo-danger border border-hipo-danger/40">🗑 Eliminar</button>` : '<span></span>'}
+                        <span class="text-[10px] text-hipo-accent font-bold">Ver Historial Completo &rarr;</span>
+                    </div>
                 `;
                 dom.campaignsHistoryList.appendChild(card);
             });
+        }
+
+        // true cuando la base de datos ya tiene la columna personas.activo (después de correr el SQL 06)
+        function personasTieneActivo() {
+            return personas.some(p => Object.prototype.hasOwnProperty.call(p, 'activo'));
         }
 
         function togglePersonaFormBlocks() {
@@ -2353,11 +2416,11 @@
 
         function populatePropietariosDropdown(selectedId = null) {
             dom.hFormPropietarioSelect.innerHTML = '<option value="">-- Seleccionar Propietario --</option>';
-            const props = personas.filter(p => p.es_propietario);
+            const props = personas.filter(p => p.es_propietario && (p.activo !== false || (selectedId && p.id == selectedId)));
             props.forEach(p => {
                 const opt = document.createElement('option');
                 opt.value = p.id;
-                opt.textContent = `${p.nombre} (${p.rut || 'Sin RUT'})`;
+                opt.textContent = `${p.nombre} (${p.rut || 'Sin RUT'})${p.activo === false ? ' · Inactivo' : ''}`;
                 if (selectedId && p.id == selectedId) opt.selected = true;
                 dom.hFormPropietarioSelect.appendChild(opt);
             });
@@ -2365,7 +2428,7 @@
 
         function populateHerrerosDropdown(selectedName = null) {
             dom.hFormHerrero.innerHTML = '<option value="Club">-- Club / Sin Asignar --</option>';
-            const herreros = personas.filter(p => p.es_staff && p.cargo_staff === 'Herrero');
+            const herreros = personas.filter(p => p.es_staff && p.cargo_staff === 'Herrero' && p.activo !== false);
             herreros.forEach(h => {
                 const opt = document.createElement('option');
                 opt.value = h.nombre;
@@ -2384,7 +2447,7 @@
 
         function populateVeterinariosDropdown(selectedName = null) {
             dom.pVet.innerHTML = '<option value="">-- Sin Veterinario Asignado --</option>';
-            const vets = personas.filter(p => p.es_staff && p.cargo_staff === 'Veterinario');
+            const vets = personas.filter(p => p.es_staff && p.cargo_staff === 'Veterinario' && p.activo !== false);
             vets.forEach(v => {
                 const opt = document.createElement('option');
                 opt.value = v.nombre;
@@ -2504,6 +2567,8 @@
                     dom.pVet.value = p.vet_cabecera || '';
                     dom.pMontoMax.value = p.monto_max_emergencia || '';
                     dom.pNivel.value = p.nivel_hipico || 'Iniciación';
+                    dom.pActivo.value = p.activo === false ? 'false' : 'true';
+                    dom.pActivo.disabled = !!currentPersonaUser && p.id === currentPersonaUser.id; // nadie se desactiva a sí mismo
                     populateCaballosChecklistInPersonaModal(p.id);
                 }
             } else { 
@@ -2511,6 +2576,8 @@
                 dom.personaModalTitle.textContent = '👥 Registrar Nueva Persona';
                 dom.chkEsPropietario.checked = true;
                 dom.pPassword.value = '';
+                dom.pActivo.value = 'true';
+                dom.pActivo.disabled = false;
                 populateCaballosChecklistInPersonaModal(null);
             }
 
@@ -2538,6 +2605,7 @@
                 dom.blockStaff.style.display = 'none';
             }
 
+            dom.blockPActivo.style.display = (currentRole === 'admin' && personasTieneActivo()) ? 'block' : 'none';
             togglePersonaFormBlocks();
             dom.personaModal.classList.remove('hidden');
         };
@@ -2548,6 +2616,7 @@
             dom.filterPeopleProp.className = "py-1.5 rounded-lg font-bold " + (filter === 'prop' ? 'bg-hipo-accent text-hipo-bg' : 'bg-hipo-bg text-hipo-textMuted');
             dom.filterPeopleAlum.className = "py-1.5 rounded-lg font-bold " + (filter === 'alum' ? 'bg-hipo-accent text-hipo-bg' : 'bg-hipo-bg text-hipo-textMuted');
             dom.filterPeopleStaff.className = "py-1.5 rounded-lg font-bold " + (filter === 'staff' ? 'bg-hipo-accent text-hipo-bg' : 'bg-hipo-bg text-hipo-textMuted');
+            dom.filterPeopleInactive.className = "py-1.5 rounded-lg font-bold " + (filter === 'inactive' ? 'bg-hipo-accent text-hipo-bg' : 'bg-hipo-bg text-hipo-textMuted');
             renderPeople();
         }
 
@@ -2556,7 +2625,9 @@
             
             let list = [];
             if (currentRole === 'admin') {
-                list = personas;
+                list = currentPeopleFilter === 'inactive'
+                    ? personas.filter(p => p.activo === false)
+                    : personas.filter(p => p.activo !== false);
                 if (currentPeopleFilter === 'prop') list = list.filter(p => p.es_propietario);
                 if (currentPeopleFilter === 'alum') list = list.filter(p => p.es_alumno);
                 if (currentPeopleFilter === 'staff') list = list.filter(p => p.es_staff);
@@ -2589,7 +2660,7 @@
                 div.innerHTML = `
                     <div class="flex justify-between items-start border-b border-hipo-border pb-1.5">
                         <div>
-                            <strong class="text-white text-sm block">${esc(p.nombre)} ${currentRole !== 'admin' ? '(Tu Ficha)' : ''}</strong>
+                            <strong class="text-white text-sm block">${esc(p.nombre)} ${currentRole !== 'admin' ? '(Tu Ficha)' : ''} ${p.activo === false ? '<span class="text-hipo-danger text-[9px]">(Inactivo)</span>' : ''}</strong>
                             <span class="text-[10px] text-hipo-textMuted">RUT: ${esc(p.rut || 'N/R')} • Tel: ${esc(p.telefono || 'N/R')} ${currentRole === 'admin' ? (p.auth_user_id ? '• 🔑 Con acceso' : '• ⚠️ Sin clave de acceso') : ''}</span>
                         </div>
                         <div class="flex gap-1 flex-wrap">${badges}</div>
@@ -2856,6 +2927,7 @@
                     dom.hFormBox.value = h.box || '';
                     dom.hFormEstado.value = h.active ? 'true' : 'false';
                     dom.hFormTipo.value = h.type || 'particular';
+                    populatePropietariosDropdown(h.ownerPersonaId);
                     dom.hFormPropietarioSelect.value = h.ownerPersonaId || '';
                     dom.hFormAlzada.value = h.alzada !== 'N/R' ? h.alzada : '';
                     dom.hFormPeso.value = h.peso !== 'N/R' ? h.peso : '';
