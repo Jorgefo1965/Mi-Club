@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Lo Arcaya Pro v9.3.0 - Club Ecuestre</title>
+    <title>Lo Arcaya Pro v9.4.0 - Club Ecuestre</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
@@ -79,7 +79,7 @@
                         <h1 class="text-base font-black text-white tracking-tight leading-none">Lo Arcaya</h1>
                         <span id="cloudStatus" class="w-2 h-2 rounded-full bg-hipo-success inline-block shadow-[0_0_8px_#10b981]"></span>
                     </div>
-                    <span class="text-[10px] text-hipo-textMuted font-medium">Club Ecuestre • v9.3.0 Pro</span>
+                    <span class="text-[10px] text-hipo-textMuted font-medium">Club Ecuestre • v9.4.0 Pro</span>
                 </div>
             </div>
 
@@ -120,7 +120,7 @@
 
             <div id="blockHealthAlertsContainer" class="bg-hipo-card p-3.5 rounded-2xl border border-hipo-border space-y-2">
                 <h3 class="text-xs font-bold text-hipo-warning border-b border-hipo-border pb-1.5 flex items-center justify-between">
-                    <span>⚠️ Alertas Sanitarias Urgentes</span>
+                    <span>💉 Recordatorios de salud</span>
                     <button onclick="fetchCloudData()" class="text-[10px] bg-hipo-accent/20 text-hipo-accent px-2 py-0.5 rounded-md font-bold">🔄 Recargar</button>
                 </h3>
                 <div id="dashHealthAlerts" class="space-y-2 text-xs"></div>
@@ -2667,6 +2667,27 @@
             });
         }
 
+        // Vacunas y desparasitaciones que vencen en HEALTH_REMINDER_DAYS días o menos (o ya vencidas).
+        // El herraje no va aquí: tiene su propia tarjeta en el inicio.
+        const HEALTH_REMINDER_DAYS = 15;
+        function healthReminders(h) {
+            const out = [];
+            [
+                { fecha: h.proxVacuna, icon: '💉', label: 'Vacuna' },
+                { fecha: h.proxDesparasitado, icon: '🪱', label: 'Desparasitación' }
+            ].forEach(r => {
+                if (!r.fecha) return;
+                const days = Math.round((parseLocalDate(r.fecha) - startOfToday()) / (1000 * 60 * 60 * 24));
+                if (isNaN(days) || days > HEALTH_REMINDER_DAYS) return;
+                const f = String(r.fecha).slice(0, 10);
+                const text = days < 0 ? `vencida hace ${-days} ${-days === 1 ? 'día' : 'días'} (${f})`
+                           : days === 0 ? `hoy (${f})`
+                           : `en ${days} ${days === 1 ? 'día' : 'días'} (${f})`;
+                out.push({ ...r, days, text });
+            });
+            return out.sort((a, b) => a.days - b.days);
+        }
+
         function renderDashboard() {
             let activeHorses = horses.filter(h => h.active);
             if (currentRole === 'client' && currentPersonaUser && !isOrdenanzaStaff()) {
@@ -2677,16 +2698,23 @@
             dom.dashUrgentShoe.textContent = activeHorses.filter(h => h.shoeingDays <= 3).length;
 
             dom.dashHealthAlerts.innerHTML = '';
-            const alerts = activeHorses.filter(h => h.shoeingDays <= 3);
-            if (alerts.length === 0) dom.dashHealthAlerts.innerHTML = `<div class="text-hipo-textMuted text-center py-2 text-[11px]">Sin alertas urgentes.</div>`;
-            alerts.forEach(h => {
+            const reminders = activeHorses
+                .map(h => ({ h, items: healthReminders(h) }))
+                .filter(r => r.items.length > 0)
+                .sort((a, b) => a.items[0].days - b.items[0].days);
+
+            if (reminders.length === 0) {
+                dom.dashHealthAlerts.innerHTML = `<div class="text-hipo-textMuted text-center py-2 text-[11px]">Sin vacunas ni desparasitaciones próximas.</div>`;
+            }
+            reminders.forEach(({ h, items }) => {
                 const div = document.createElement('div');
                 div.className = "bg-hipo-bg p-2.5 rounded-xl border border-hipo-border flex items-center justify-between cursor-pointer hover:border-hipo-warning transition-all";
                 div.onclick = () => openHorseDetail(h.id);
+                const lines = items.map(it => `<span class="${it.days < 0 ? 'text-hipo-danger' : 'text-hipo-warning'} text-[10px] block">${it.icon} ${it.label}: ${it.text}</span>`).join('');
                 div.innerHTML = `
                     <div>
                         <strong class="text-white block">${esc(h.name)} (${esc(h.box)})</strong>
-                        <span class="text-hipo-warning text-[10px]">Herraje urgente: ${shoeingLabel(h)}</span>
+                        ${lines}
                     </div>
                     <span class="bg-hipo-warning/20 text-hipo-warning px-2 py-0.5 rounded text-[10px] font-bold">Ver &rarr;</span>
                 `;
