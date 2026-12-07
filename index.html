@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Lo Arcaya Pro v9.1.0 - Club Ecuestre</title>
+    <title>Lo Arcaya Pro v9.2.0 - Club Ecuestre</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
@@ -79,7 +79,7 @@
                         <h1 class="text-base font-black text-white tracking-tight leading-none">Lo Arcaya</h1>
                         <span id="cloudStatus" class="w-2 h-2 rounded-full bg-hipo-success inline-block shadow-[0_0_8px_#10b981]"></span>
                     </div>
-                    <span class="text-[10px] text-hipo-textMuted font-medium">Club Ecuestre • v9.1.0 Pro</span>
+                    <span class="text-[10px] text-hipo-textMuted font-medium">Club Ecuestre • v9.2.0 Pro</span>
                 </div>
             </div>
 
@@ -104,7 +104,7 @@
                 <div onclick="showSection('horses')" class="bg-hipo-card p-3 rounded-2xl border border-hipo-border cursor-pointer hover:border-hipo-accent transition-all">
                     <span class="text-[10px] text-hipo-textMuted uppercase font-bold block">Caballos Activos</span>
                     <span id="dashHorseCount" class="text-xl font-black text-white">...</span>
-                    <span class="text-[9px] text-hipo-accent block">Ver Cuadra &rarr;</span>
+                    <span class="text-[9px] text-hipo-accent block">Ver Caballos &rarr;</span>
                 </div>
                 <div id="cardUrgentShoe" onclick="filterUrgentHorsesOnGrid()" class="bg-hipo-card p-3 rounded-2xl border border-hipo-border cursor-pointer hover:border-hipo-warning transition-all">
                     <span class="text-[10px] text-hipo-textMuted uppercase font-bold block">Herrajes Urgentes</span>
@@ -163,15 +163,7 @@
             </div>
         </main>
 
-        <!-- PESEBRERA / ORDENANZA -->
-        <main id="secOrdenanza" class="space-y-3 hidden">
-            <div class="bg-hipo-card p-3.5 rounded-2xl border border-hipo-border space-y-3">
-                <h2 class="font-bold text-xs text-hipo-warning flex items-center gap-1.5"><span>🌾</span> Pauta de Alimentación por Box</h2>
-                <div class="space-y-2" id="ordenanzaFeedList"></div>
-            </div>
-        </main>
-
-        <!-- CUADRA -->
+        <!-- CABALLOS (ficha, herraje y ración diaria) -->
         <main id="secHorses" class="space-y-3 hidden">
             <div class="flex justify-between items-center gap-2">
                 <div class="grid grid-cols-4 gap-1 bg-hipo-card p-1.5 rounded-xl border border-hipo-border text-[11px] flex-1">
@@ -226,11 +218,8 @@
             <button id="navCamion" class="flex flex-col items-center gap-0.5 text-hipo-textMuted text-[10px] font-bold py-1 px-1.5 rounded-lg">
                 <span class="text-base">🏆</span><span>Campeonatos</span>
             </button>
-            <button id="navOrdenanza" class="flex flex-col items-center gap-0.5 text-hipo-textMuted text-[10px] font-bold py-1 px-1.5 rounded-lg hidden">
-                <span class="text-base">🧹</span><span>Pesebrera</span>
-            </button>
             <button id="navHorses" class="flex flex-col items-center gap-0.5 text-hipo-textMuted text-[10px] font-bold py-1 px-1.5 rounded-lg">
-                <span class="text-base">🐎</span><span>Cuadra</span>
+                <span class="text-base">🐎</span><span>Caballos</span>
             </button>
             <button id="navCampaigns" class="flex flex-col items-center gap-0.5 text-hipo-textMuted text-[10px] font-bold py-1 px-1.5 rounded-lg">
                 <span class="text-base">💉</span><span>Campañas</span>
@@ -922,14 +911,12 @@
             roleBannerText: document.getElementById('roleBannerText'),
             navDash: document.getElementById('navDash'),
             navCamion: document.getElementById('navCamion'),
-            navOrdenanza: document.getElementById('navOrdenanza'),
             navHorses: document.getElementById('navHorses'),
             navCampaigns: document.getElementById('navCampaigns'),
             navPeople: document.getElementById('navPeople'),
             navFinance: document.getElementById('navFinance'),
             secDash: document.getElementById('secDash'),
             secCamion: document.getElementById('secCamion'),
-            secOrdenanza: document.getElementById('secOrdenanza'),
             secHorses: document.getElementById('secHorses'),
             secCampaigns: document.getElementById('secCampaigns'),
             secPeople: document.getElementById('secPeople'),
@@ -970,7 +957,6 @@
             cardUrgentShoe: document.getElementById('cardUrgentShoe'),
             cardCampaigns: document.getElementById('cardCampaigns'),
             blockHealthAlertsContainer: document.getElementById('blockHealthAlertsContainer'),
-            ordenanzaFeedList: document.getElementById('ordenanzaFeedList'),
             horsesGrid: document.getElementById('horsesGrid'),
             campaignsActiveList: document.getElementById('campaignsActiveList'),
             campaignsHistoryList: document.getElementById('campaignsHistoryList'),
@@ -2146,7 +2132,6 @@
 
             dom.navDash.addEventListener('click', () => showSection('dash'));
             dom.navCamion.addEventListener('click', () => showSection('camion'));
-            dom.navOrdenanza.addEventListener('click', () => showSection('ordenanza'));
             dom.navHorses.addEventListener('click', () => { isUrgentFilterActive = false; showSection('horses'); });
             dom.navCampaigns.addEventListener('click', () => showSection('campaigns'));
             dom.navPeople.addEventListener('click', () => showSection('people'));
@@ -2674,38 +2659,6 @@
             });
         }
 
-        function renderOrdenanza() {
-            dom.ordenanzaFeedList.innerHTML = '';
-            
-            let feedHorses = horses.filter(h => h.active);
-            if (currentRole === 'client' && currentPersonaUser && !isOrdenanzaStaff()) {
-                feedHorses = feedHorses.filter(h => h.ownerPersonaId == currentPersonaUser.id);
-            }
-
-            if (feedHorses.length === 0) {
-                dom.ordenanzaFeedList.innerHTML = `<div class="text-hipo-textMuted text-center py-4 text-xs">No hay registros de pesebrera disponibles para mostrar.</div>`;
-                return;
-            }
-
-            feedHorses.forEach(h => {
-                const div = document.createElement('div');
-                div.className = "bg-hipo-bg p-3 rounded-xl border border-hipo-border space-y-1.5 text-xs cursor-pointer hover:border-hipo-warning transition-all";
-                div.onclick = () => openHorseDetail(h.id);
-                div.innerHTML = `
-                    <div class="flex justify-between items-center border-b border-hipo-border/50 pb-1">
-                        <strong class="text-white font-bold">${esc(h.box)}: ${esc(h.name)}</strong>
-                        <span class="text-[10px] text-hipo-accent font-bold">${esc(h.owner || 'Escuela')}</span>
-                    </div>
-                    <div class="text-[11px] text-hipo-textMuted space-y-0.5">
-                        <div>Mañana: <strong class="text-slate-200">${esc(h.feedM || 'Normal')}</strong></div>
-                        <div>Tarde: <strong class="text-slate-200">${esc(h.feedT || 'Normal')}</strong></div>
-                        <div>Noche: <strong class="text-slate-200">${esc(h.feedN || 'Normal')}</strong></div>
-                    </div>
-                `;
-                dom.ordenanzaFeedList.appendChild(div);
-            });
-        }
-
         function renderDashboard() {
             let activeHorses = horses.filter(h => h.active);
             if (currentRole === 'client' && currentPersonaUser && !isOrdenanzaStaff()) {
@@ -2761,6 +2714,13 @@
                             <span>Herraje:</span>
                             <strong class="${h.shoeingDays <= 3 ? 'text-hipo-warning font-black' : 'text-white'}">${shoeingLabel(h)}</strong>
                         </div>
+                    </div>
+
+                    <div class="bg-hipo-bg rounded-xl border border-hipo-border/60 p-2 text-[11px] space-y-0.5">
+                        <div class="text-[10px] text-hipo-warning font-bold">🌾 Ración diaria</div>
+                        <div class="flex justify-between gap-2 text-hipo-textMuted"><span>Mañana</span><strong class="text-slate-200 text-right">${esc(h.feedM || '—')}</strong></div>
+                        <div class="flex justify-between gap-2 text-hipo-textMuted"><span>Tarde</span><strong class="text-slate-200 text-right">${esc(h.feedT || '—')}</strong></div>
+                        <div class="flex justify-between gap-2 text-hipo-textMuted"><span>Noche</span><strong class="text-slate-200 text-right">${esc(h.feedN || '—')}</strong></div>
                     </div>
 
                     <button class="w-full bg-hipo-bg hover:bg-hipo-cardLight text-hipo-accent border border-hipo-border p-2 rounded-xl text-xs font-bold transition-colors">
@@ -2842,7 +2802,6 @@
         function renderAll() {
             renderDashboard();
             renderCamion();
-            renderOrdenanza();
             renderHorses();
             renderCampaigns();
             renderPeople();
@@ -2868,17 +2827,6 @@
                 if (dom.btnNewPersona) dom.btnNewPersona.classList.remove('hidden');
             }
 
-            const isOrdenanzaOrAdmin = (role === 'admin' || role === 'ordenanza' || (currentPersonaUser && currentPersonaUser.es_staff && currentPersonaUser.cargo_staff === 'Ordenanza'));
-
-            if (isOrdenanzaOrAdmin) {
-                dom.navOrdenanza.classList.remove('hidden');
-            } else {
-                dom.navOrdenanza.classList.add('hidden');
-                if (!dom.secOrdenanza.classList.contains('hidden')) {
-                    showSection('dash');
-                }
-            }
-
             dom.navFinance.classList.remove('hidden');
 
             if (role === 'admin') {
@@ -2887,12 +2835,12 @@
                 dom.btnOpenNewCampaignModal.classList.remove('hidden');
                 dom.btnOpenNewCampeonatoModal.classList.remove('hidden');
             } else if (role === 'ordenanza') {
-                dom.roleBannerText.textContent = "🧹 Modo Ordenanza: Pesebrera & Camión";
+                dom.roleBannerText.textContent = "🧹 Modo Ordenanza: Caballos & Camión";
                 dom.navFinance.classList.add('hidden');
                 dom.btnOpenNewHorseModal.classList.add('hidden');
                 dom.btnOpenNewCampaignModal.classList.add('hidden');
                 dom.btnOpenNewCampeonatoModal.classList.add('hidden');
-                showSection('ordenanza');
+                showSection('horses');
             } else {
                 dom.btnOpenNewHorseModal.classList.add('hidden');
                 dom.btnOpenNewCampaignModal.classList.add('hidden');
@@ -3007,19 +2955,16 @@
         }
 
         function showSection(sec) {
-            const isOrdenanzaOrAdmin = (currentRole === 'admin' || currentRole === 'ordenanza' || (currentPersonaUser && currentPersonaUser.es_staff && currentPersonaUser.cargo_staff === 'Ordenanza'));
-            if (sec === 'ordenanza' && !isOrdenanzaOrAdmin) sec = 'dash';
             if (currentRole === 'ordenanza' && sec === 'finance') sec = 'dash';
 
-            const btns = [dom.navDash, dom.navCamion, dom.navOrdenanza, dom.navHorses, dom.navCampaigns, dom.navPeople, dom.navFinance];
-            const secs = [dom.secDash, dom.secCamion, dom.secOrdenanza, dom.secHorses, dom.secCampaigns, dom.secPeople, dom.secFinance];
+            const btns = [dom.navDash, dom.navCamion, dom.navHorses, dom.navCampaigns, dom.navPeople, dom.navFinance];
+            const secs = [dom.secDash, dom.secCamion, dom.secHorses, dom.secCampaigns, dom.secPeople, dom.secFinance];
 
             btns.forEach(b => b.className = "flex flex-col items-center gap-0.5 text-hipo-textMuted text-[10px] font-bold py-1 px-1.5 rounded-lg");
             secs.forEach(s => s.classList.add('hidden'));
 
             if (sec === 'dash') { dom.navDash.classList.add('bottom-nav-active'); dom.secDash.classList.remove('hidden'); }
             if (sec === 'camion') { dom.navCamion.classList.add('bottom-nav-active'); dom.secCamion.classList.remove('hidden'); }
-            if (sec === 'ordenanza' && isOrdenanzaOrAdmin) { dom.navOrdenanza.classList.add('bottom-nav-active'); dom.secOrdenanza.classList.remove('hidden'); }
             if (sec === 'horses') { dom.navHorses.classList.add('bottom-nav-active'); dom.secHorses.classList.remove('hidden'); }
             if (sec === 'campaigns') { dom.navCampaigns.classList.add('bottom-nav-active'); dom.secCampaigns.classList.remove('hidden'); }
             if (sec === 'people') { dom.navPeople.classList.add('bottom-nav-active'); dom.secPeople.classList.remove('hidden'); }
