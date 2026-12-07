@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Lo Arcaya Pro v9.4.0 - Club Ecuestre</title>
+    <title>Lo Arcaya Pro v9.5.0 - Club Ecuestre</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
@@ -79,7 +79,7 @@
                         <h1 class="text-base font-black text-white tracking-tight leading-none">Lo Arcaya</h1>
                         <span id="cloudStatus" class="w-2 h-2 rounded-full bg-hipo-success inline-block shadow-[0_0_8px_#10b981]"></span>
                     </div>
-                    <span class="text-[10px] text-hipo-textMuted font-medium">Club Ecuestre • v9.4.0 Pro</span>
+                    <span class="text-[10px] text-hipo-textMuted font-medium">Club Ecuestre • v9.5.0 Pro</span>
                 </div>
             </div>
 
@@ -206,6 +206,7 @@
                 <div class="flex items-center justify-between border-b border-hipo-border pb-2">
                     <h2 id="financeTitle" class="font-bold text-xs text-hipo-success">💰 Estado de Cuentas - Lo Arcaya</h2>
                 </div>
+                <p class="text-[10px] text-hipo-textMuted">Pincha una cuenta para ver el detalle por caballo y por evento.</p>
                 <div id="financeContent" class="space-y-2"></div>
             </div>
         </main>
@@ -391,6 +392,20 @@
                         <label class="block text-hipo-accent mb-1 font-bold">Caballos Inscritos para esta Fecha (disponibles para viajar):</label>
                         <div id="vCaballosChecklist" class="space-y-1 max-h-48 overflow-y-auto p-2 bg-hipo-bg rounded-xl border border-hipo-border text-[11px]"></div>
                     </div>
+                    <div id="blockViajeCostos" class="bg-hipo-bg p-2.5 rounded-xl border border-hipo-border space-y-2">
+                        <span class="text-hipo-accent font-bold text-[11px] block">💰 Cobro por caballo</span>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-hipo-textMuted mb-0.5 text-[10px]">Valor camión ($)</label>
+                                <input type="number" id="vValorCamion" min="0" step="1000" value="0" class="w-full p-2 rounded-xl text-xs font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-hipo-textMuted mb-0.5 text-[10px]">Propina ordenanza ($)</label>
+                                <input type="number" id="vPropina" min="0" step="1000" value="15000" class="w-full p-2 rounded-xl text-xs font-bold">
+                            </div>
+                        </div>
+                        <div id="vCostHint" class="text-[10px] text-hipo-textMuted"></div>
+                    </div>
                     <div>
                         <label class="block text-hipo-textMuted mb-1">Observaciones / Ruta</label>
                         <textarea id="vObs" rows="2" placeholder="Detalles de carga o indicaciones..." class="w-full p-2 rounded-xl text-xs"></textarea>
@@ -399,6 +414,26 @@
                         💾 Guardar Viaje de Camión
                     </button>
                 </form>
+            </div>
+        </div>
+
+        <!-- MODAL DETALLE DE CUENTA -->
+        <div id="financeDetailModal" class="fixed inset-0 modal-backdrop hidden z-50 flex items-center justify-center p-3">
+            <div class="bg-hipo-card w-full max-w-md rounded-2xl border border-hipo-border p-4 space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto">
+                <div class="flex items-start justify-between border-b border-hipo-border pb-2">
+                    <div>
+                        <h3 id="financeDetailTitle" class="text-sm font-bold text-white"></h3>
+                        <span class="text-[10px] text-hipo-textMuted">Detalle por caballo y evento</span>
+                    </div>
+                    <div class="flex items-start gap-3">
+                        <div class="text-right">
+                            <span class="text-[10px] text-hipo-textMuted block">Total</span>
+                            <strong id="financeDetailTotal" class="text-sm font-black"></strong>
+                        </div>
+                        <button id="btnCloseFinanceDetail" class="text-hipo-textMuted text-lg font-bold leading-none">&times;</button>
+                    </div>
+                </div>
+                <div id="financeDetailBody" class="space-y-2.5 text-xs"></div>
             </div>
         </div>
 
@@ -873,6 +908,9 @@
         let campeonatos = [];
         let campeonatoInscripciones = [];
         let camionViajes = [];
+        let cargos = [];            // un registro por cada cobro a un caballo (vacunas, camión, propina...)
+        let cargosOk = false;       // true cuando la tabla "cargos" existe y se pudo leer
+        const PROPINA_DEFAULT = 15000; // propina de la ordenanza por caballo (se puede cambiar en cada viaje)
         let camionViajeCaballos = [];
         let activeHorseId = null;
         let activeCampaignFullscreenId = null;
@@ -943,6 +981,15 @@
             viajeModal: document.getElementById('viajeModal'),
             btnCloseViajeModal: document.getElementById('btnCloseViajeModal'),
             viajeForm: document.getElementById('viajeForm'),
+            blockViajeCostos: document.getElementById('blockViajeCostos'),
+            vValorCamion: document.getElementById('vValorCamion'),
+            vPropina: document.getElementById('vPropina'),
+            vCostHint: document.getElementById('vCostHint'),
+            financeDetailModal: document.getElementById('financeDetailModal'),
+            financeDetailTitle: document.getElementById('financeDetailTitle'),
+            financeDetailTotal: document.getElementById('financeDetailTotal'),
+            financeDetailBody: document.getElementById('financeDetailBody'),
+            btnCloseFinanceDetail: document.getElementById('btnCloseFinanceDetail'),
             btnSaveViaje: document.getElementById('btnSaveViaje'),
             viajeCampId: document.getElementById('viajeCampId'),
             vFecha: document.getElementById('vFecha'),
@@ -1251,17 +1298,19 @@
                     }));
                 }
 
-                const [rCamps, rDet, rChamp, rIns, rViajes, rViajeCab] = await Promise.all([
+                const [rCamps, rDet, rChamp, rIns, rViajes, rViajeCab, rCargos] = await Promise.all([
                     db.from('campanas_sanitarias').select('*').order('id', { ascending: false }),
                     db.from('campana_detalles').select('*, caballos(*)'),
                     db.from('campeonatos').select('*').order('fecha_inicio', { ascending: false }),
                     db.from('campeonato_inscripciones').select('*'),
                     db.from('camion_viajes').select('*').order('fecha_viaje', { ascending: false }),
-                    db.from('camion_viaje_caballos').select('*')
+                    db.from('camion_viaje_caballos').select('*'),
+                    db.from('cargos').select('*').order('fecha', { ascending: false }).order('id', { ascending: true })
                 ]);
                 logError('campañas', rCamps.error || rDet.error);
                 logError('campeonatos', rChamp.error || rIns.error);
                 logError('camión', rViajes.error || rViajeCab.error);
+                logError('cuentas (tabla cargos: falta ejecutar el SQL 07)', rCargos.error);
 
                 if (rCamps.data) campaigns = rCamps.data;
 
@@ -1278,6 +1327,8 @@
                 if (rIns.data) campeonatoInscripciones = rIns.data;
                 if (rViajes.data) camionViajes = rViajes.data;
                 if (rViajeCab.data) camionViajeCaballos = rViajeCab.data;
+                cargosOk = !rCargos.error;
+                cargos = rCargos.data || [];
 
                 await ensureAllActiveHorsesInActiveCampaigns();
 
@@ -1402,6 +1453,7 @@
                                     <span class="text-[10px] text-hipo-textMuted uppercase font-bold block mb-1">Caballos a Bordo (${vCaballos.length}):</span>
                                     <div class="flex flex-wrap gap-1.5">${vCaballos.length > 0 ? vCaballos.join(' ') : '<span class="text-hipo-warning italic">Ninguno seleccionado</span>'}</div>
                                 </div>
+                                ${currentRole === 'admin' && (Number(v.valor_camion) > 0 || Number(v.propina_ordenanza) > 0) ? `<div class="text-[11px] text-hipo-textMuted">💰 Por caballo: camión ${fmtMoney(v.valor_camion)} + propina ${fmtMoney(v.propina_ordenanza)} = <strong class="text-white">${fmtMoney(Number(v.valor_camion || 0) + Number(v.propina_ordenanza || 0))}</strong></div>` : ''}
                                 ${v.observaciones ? `<div class="text-[11px] text-slate-300 italic pt-1 border-t border-hipo-border/40">Notas: ${esc(v.observaciones)}</div>` : ''}
                             </div>
                         `;
@@ -1530,9 +1582,25 @@
                 dom.vFecha.value = getTodayStr();
             }
 
+            dom.vValorCamion.value = '0';
+            dom.vPropina.value = String(PROPINA_DEFAULT);
+            dom.blockViajeCostos.style.display = cargosOk ? '' : 'none';
             updateViajeCaballosChecklist();
+            updateViajeCostHint();
             dom.viajeModal.classList.remove('hidden');
         };
+
+        // Muestra cuánto se cobrará a cada caballo y el total del viaje
+        function updateViajeCostHint() {
+            if (!dom.vCostHint) return;
+            const valor = Math.max(0, Number(dom.vValorCamion.value) || 0);
+            const propina = Math.max(0, Number(dom.vPropina.value) || 0);
+            const n = document.querySelectorAll('.vHorseCheck:checked').length;
+            const porCaballo = valor + propina;
+            dom.vCostHint.textContent = n > 0
+                ? `Se cobrará ${fmtMoney(porCaballo)} a cada caballo (${n} caballo${n === 1 ? '' : 's'} = ${fmtMoney(porCaballo * n)} en total).`
+                : `Se cobrará ${fmtMoney(porCaballo)} a cada caballo que viaje.`;
+        }
 
         function updateViajeCaballosChecklist() {
             const campId = dom.viajeCampId.value;
@@ -1610,7 +1678,10 @@
 
         window.deleteViaje = async function(id) {
             if (currentRole !== 'admin') return;
-            if (confirm("¿Eliminar esta salida de camión? Los caballos asignados quedarán disponibles nuevamente.")) {
+            const cobrosViaje = cargos.filter(c => c.viaje_id == id);
+            const totalViaje = cobrosViaje.reduce((acc, c) => acc + Number(c.monto || 0), 0);
+            const avisoViaje = cobrosViaje.length > 0 ? `\n\n⚠️ Se anularán también ${cobrosViaje.length} cobro(s) de camión y propina por ${fmtMoney(totalViaje)}.` : '';
+            if (confirm("¿Eliminar esta salida de camión? Los caballos asignados quedarán disponibles nuevamente." + avisoViaje)) {
                 const r1 = await db.from('camion_viaje_caballos').delete().eq('viaje_id', id);
                 if (r1.error) { alert("No se pudo quitar los caballos del viaje: " + r1.error.message); fetchCloudData(); return; }
                 const r2 = await db.from('camion_viajes').delete().eq('id', id);
@@ -1621,6 +1692,12 @@
 
         function setupEventListeners() {
             dom.vFecha.addEventListener('change', updateViajeCaballosChecklist);
+            dom.vFecha.addEventListener('change', updateViajeCostHint);
+            dom.vValorCamion.addEventListener('input', updateViajeCostHint);
+            dom.vPropina.addEventListener('input', updateViajeCostHint);
+            dom.vCaballosChecklist.addEventListener('change', updateViajeCostHint);
+            dom.btnCloseFinanceDetail.addEventListener('click', closeFinanceDetail);
+            dom.financeDetailModal.addEventListener('click', (e) => { if (e.target === dom.financeDetailModal) closeFinanceDetail(); });
 
             dom.loginForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
@@ -1657,7 +1734,7 @@
                 isAuthorizedTeacher = false;
                 // Al salir se borran los datos cargados en memoria
                 personas = []; horses = []; campaigns = []; campaignDetailsMap = {};
-                campeonatos = []; campeonatoInscripciones = []; camionViajes = []; camionViajeCaballos = [];
+                campeonatos = []; campeonatoInscripciones = []; camionViajes = []; camionViajeCaballos = []; cargos = []; cargosOk = false;
                 populateLoginRoleDropdown();
             });
 
@@ -1894,6 +1971,12 @@
                     chofer: 'No asignado',
                     observaciones: dom.vObs.value.trim()
                 };
+                const valorCamion = Math.max(0, Number(dom.vValorCamion.value) || 0);
+                const propina = Math.max(0, Number(dom.vPropina.value) || 0);
+                if (cargosOk) {
+                    payload.valor_camion = valorCamion;
+                    payload.propina_ordenanza = propina;
+                }
 
                 const { data: vData, error: vErr } = await db.from('camion_viajes').insert([payload]).select();
                 
@@ -1913,11 +1996,23 @@
                 });
 
                 const { error: vcErr } = await db.from('camion_viaje_caballos').insert(horsesPayload);
-                dom.btnSaveViaje.disabled = false;
 
                 if (vcErr) {
                     alert("Atención: El viaje se creó pero ocurrió un error asignando los caballos: " + vcErr.message);
+                } else if (cargosOk && (valorCamion > 0 || propina > 0)) {
+                    // Un cargo de camión y otro de propina por cada caballo que viaja
+                    const camp = campeonatos.find(c => String(c.id) === String(campId));
+                    const evento = camp ? camp.nombre : 'Viaje de camión';
+                    const lineas = [];
+                    horsesPayload.forEach(hp => {
+                        const base = { caballo_id: hp.caballo_id, fecha: fechaViaje, evento: evento, viaje_id: hp.viaje_id };
+                        if (valorCamion > 0) lineas.push({ ...base, tipo: 'camion', concepto: 'Camión', monto: valorCamion });
+                        if (propina > 0) lineas.push({ ...base, tipo: 'propina', concepto: 'Propina ordenanza', monto: propina });
+                    });
+                    const cobro = await db.from('cargos').insert(lineas);
+                    if (cobro.error) alert("El viaje se guardó, pero falló el cobro del camión: " + cobro.error.message + "\nElimina el viaje y vuelve a crearlo.");
                 }
+                dom.btnSaveViaje.disabled = false;
 
                 dom.viajeModal.classList.add('hidden');
                 dom.viajeForm.reset();
@@ -2158,19 +2253,33 @@
             if (!detail || !campObj) { alert("No se encontró la campaña o el caballo. Recarga la página."); return; }
             const horseId = detail.caballo_id;
 
-            // Se lee el saldo actual desde la base justo antes de cobrar (evita usar un dato viejo)
-            const { data: freshHorse, error: readErr } = await db.from('caballos').select('saldo').eq('id', horseId).single();
-            if (readErr) { alert("Error leyendo el saldo del caballo: " + readErr.message); return; }
+            if (!cargosOk) {
+                alert("⚠️ Falta preparar Supabase para los cobros: ejecuta el SQL 07_cargos.sql y recarga la página.");
+                return;
+            }
 
+            // 1) El cobro queda como un cargo. Solo puede haber uno por caballo y campaña,
+            //    así que si se reintenta no se cobra dos veces (error 23505 = ya estaba cobrado).
+            const monto = Number(campObj.costo_por_caballo || 0);
+            if (monto > 0) {
+                const cobro = await db.from('cargos').insert([{
+                    caballo_id: horseId,
+                    fecha: getTodayStr(),
+                    tipo: campObj.tipo === 'vacuna' ? 'vacuna' : 'desparasitante',
+                    concepto: `${campObj.tipo === 'vacuna' ? 'Vacuna' : 'Desparasitación'}: ${campObj.producto}`,
+                    evento: campObj.titulo,
+                    campana_id: campObj.id,
+                    monto: monto
+                }]);
+                if (cobro.error && cobro.error.code !== '23505') { alert("No se pudo registrar el cobro: " + cobro.error.message); return; }
+            }
+
+            // 2) La próxima fecha de vacuna o desparasitación del caballo
             const horsePayload = campObj.tipo === 'vacuna'
                 ? { prox_vacuna: campObj.fecha_refuerzo }
                 : { prox_desparasitado: campObj.fecha_refuerzo };
-            if (campObj.costo_por_caballo > 0) {
-                horsePayload.saldo = Number(freshHorse.saldo || 0) - Number(campObj.costo_por_caballo);
-            }
-
             const horseUpd = await db.from('caballos').update(horsePayload).eq('id', horseId);
-            if (horseUpd.error) { alert("Error al actualizar el caballo: " + horseUpd.error.message); return; }
+            if (horseUpd.error) { alert("El cobro quedó registrado, pero falló actualizar el caballo: " + horseUpd.error.message); return; }
 
             const nowIso = new Date().toISOString();
             const detUpd = await db.from('campana_detalles').update({ aplicado: true, fecha_aplicacion: nowIso }).eq('id', detailId);
@@ -2286,8 +2395,12 @@
             const applied = details.filter(d => d.aplicado).length;
 
             let msg = `¿Eliminar la campaña "${camp.titulo}"?\n\nSe borrarán también sus ${details.length} registros de dosis.`;
-            if (applied > 0) {
-                msg += `\n\n⚠️ ${applied} dosis ya están aplicadas y cobradas. Eliminar la campaña NO devuelve ese cobro: el saldo de los caballos queda igual.`;
+            const cobros = cargos.filter(c => c.campana_id == campId);
+            if (cobros.length > 0) {
+                const totalCobros = cobros.reduce((acc, c) => acc + Number(c.monto || 0), 0);
+                msg += `\n\n⚠️ Se anularán también ${cobros.length} cobro(s) por ${fmtMoney(totalCobros)}: se descuentan de las cuentas de los dueños.`;
+            } else if (applied > 0) {
+                msg += `\n\n${applied} dosis ya estaban aplicadas, sin cobros registrados en Cuentas.`;
             }
             msg += `\n\nEsta acción no se puede deshacer.`;
             if (!confirm(msg)) return;
@@ -2767,54 +2880,108 @@
             });
         }
 
+        function fmtMoney(n) {
+            return '$' + Number(n || 0).toLocaleString('es-CL');
+        }
+
+        // Lo que se le debe cobrar a un caballo: la suma de sus cargos
+        function horseDebt(horseId) {
+            return cargos.filter(c => c.caballo_id == horseId).reduce((acc, c) => acc + Number(c.monto || 0), 0);
+        }
+
+        const CARGO_ICONS = { vacuna: '💉', desparasitante: '🪱', camion: '🚚', propina: '🧹', otro: '💰' };
+
+        // Junta los cargos de un caballo por evento (una campaña o un viaje)
+        function groupCargos(list) {
+            const groups = {};
+            list.forEach(c => {
+                const key = c.campana_id ? 'c' + c.campana_id : (c.viaje_id ? 'v' + c.viaje_id : 'o' + c.evento);
+                if (!groups[key]) groups[key] = { evento: c.evento, fecha: c.fecha, icon: c.viaje_id ? '🚚' : (CARGO_ICONS[c.tipo] || '💰'), items: [], total: 0 };
+                groups[key].items.push(c);
+                groups[key].total += Number(c.monto || 0);
+            });
+            return Object.values(groups).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+        }
+
+        window.openFinanceDetail = function(personaId) {
+            const p = personas.find(x => x.id == personaId);
+            if (!p) return;
+            if (currentRole !== 'admin' && (!currentPersonaUser || currentPersonaUser.id != p.id)) return;
+
+            const pHorses = horses.filter(h => h.ownerPersonaId == p.id);
+            let total = 0;
+            const sections = pHorses.map(h => {
+                const list = cargos.filter(c => c.caballo_id == h.id);
+                const sub = list.reduce((acc, c) => acc + Number(c.monto || 0), 0);
+                total += sub;
+                const groups = groupCargos(list);
+                const body = groups.length === 0
+                    ? '<div class="text-[11px] text-hipo-textMuted italic">Sin cargos registrados.</div>'
+                    : groups.map(g => `
+                        <div class="pl-2 border-l-2 border-hipo-border space-y-0.5">
+                            <div class="flex justify-between gap-2 text-[11px]">
+                                <span class="text-white font-bold">${g.icon} ${esc(g.evento)} <span class="text-hipo-textMuted font-normal">· ${esc(String(g.fecha).slice(0, 10))}</span></span>
+                                <span class="text-hipo-danger font-bold shrink-0">${fmtMoney(g.total)}</span>
+                            </div>
+                            ${g.items.map(it => `
+                                <div class="flex justify-between gap-2 text-[10px] text-hipo-textMuted pl-4">
+                                    <span>${esc(it.concepto)}</span><span class="shrink-0">${fmtMoney(it.monto)}</span>
+                                </div>`).join('')}
+                        </div>`).join('');
+                return `
+                    <div class="bg-hipo-bg p-3 rounded-xl border border-hipo-border space-y-2">
+                        <div class="flex justify-between items-center border-b border-hipo-border/60 pb-1.5">
+                            <strong class="text-white text-sm">🐎 ${esc(h.name)} <span class="text-[10px] text-hipo-textMuted font-normal">${esc(h.box)}</span></strong>
+                            <strong class="${sub > 0 ? 'text-hipo-danger' : 'text-slate-300'} text-sm">${fmtMoney(sub)}</strong>
+                        </div>
+                        ${body}
+                    </div>`;
+            }).join('');
+
+            dom.financeDetailTitle.textContent = p.nombre;
+            dom.financeDetailTotal.textContent = fmtMoney(total);
+            dom.financeDetailTotal.className = (total > 0 ? 'text-hipo-danger' : 'text-hipo-success') + ' text-sm font-black';
+            dom.financeDetailBody.innerHTML = sections || '<div class="text-hipo-textMuted text-center py-4 text-xs">No hay caballos asociados a esta cuenta.</div>';
+            dom.financeDetailModal.classList.remove('hidden');
+        };
+
+        function closeFinanceDetail() {
+            dom.financeDetailModal.classList.add('hidden');
+        }
+
         function renderFinance() {
             dom.financeContent.innerHTML = '';
             dom.financeTitle.textContent = "💰 Estado de Cuentas - Lo Arcaya";
 
-            let peopleAccountMap = {};
-            const validResponsiblePeople = personas;
-
-            validResponsiblePeople.forEach(p => {
-                if (currentRole === 'client' && currentPersonaUser && p.id !== currentPersonaUser.id) {
-                    return;
-                }
-
-                let pHorses = horses.filter(h => h.ownerPersonaId == p.id);
-
-                const totalDebt = pHorses.reduce((acc, h) => acc + h.balance, 0);
-
-                if (currentRole === 'admin' && (totalDebt < 0 || pHorses.some(h => h.balance < 0))) {
-                    peopleAccountMap[p.id] = {
-                        persona: p,
-                        totalDebt: totalDebt,
-                        horses: pHorses
-                    };
-                } else if (currentRole === 'client') {
-                    peopleAccountMap[p.id] = {
-                        persona: p,
-                        totalDebt: totalDebt,
-                        horses: pHorses
-                    };
-                }
+            const entries = [];
+            personas.forEach(p => {
+                if (currentRole === 'client' && currentPersonaUser && p.id !== currentPersonaUser.id) return;
+                const pHorses = horses.filter(h => h.ownerPersonaId == p.id);
+                const totalDebt = pHorses.reduce((acc, h) => acc + horseDebt(h.id), 0);
+                // El administrador ve solo las cuentas con deuda; cada socio siempre ve la suya
+                if (currentRole === 'admin' && !pHorses.some(h => horseDebt(h.id) > 0)) return;
+                entries.push({ persona: p, totalDebt: totalDebt, horses: pHorses });
             });
+            entries.sort((a, b) => b.totalDebt - a.totalDebt);
 
-            const keys = Object.keys(peopleAccountMap);
-            if (keys.length === 0) {
+            if (entries.length === 0) {
                 dom.financeContent.innerHTML = `<div class="text-hipo-textMuted text-center py-6 text-xs">✔ No hay cuentas ni cargos pendientes en el club.</div>`;
                 return;
             }
 
-            keys.forEach(k => {
-                const entry = peopleAccountMap[k];
+            entries.forEach(entry => {
                 const div = document.createElement('div');
-                div.className = "bg-hipo-bg p-3 rounded-xl border border-hipo-border space-y-2 text-xs";
+                div.className = "bg-hipo-bg p-3 rounded-xl border border-hipo-border space-y-2 text-xs cursor-pointer hover:border-hipo-accent transition-all";
+                div.onclick = () => openFinanceDetail(entry.persona.id);
 
-                let horseItems = entry.horses.map(h => `
+                const horseItems = entry.horses.map(h => {
+                    const debt = horseDebt(h.id);
+                    return `
                     <div class="flex justify-between items-center text-[11px] text-hipo-textMuted pl-2 border-l-2 border-hipo-border">
                         <span>${esc(h.box)}: <strong class="text-white">${esc(h.name)}</strong></span>
-                        <span class="${h.balance < 0 ? 'text-hipo-danger font-bold' : 'text-slate-300'}">$${Math.abs(h.balance).toLocaleString('es-CL')}</span>
-                    </div>
-                `).join('');
+                        <span class="${debt > 0 ? 'text-hipo-danger font-bold' : 'text-slate-300'}">${fmtMoney(debt)}</span>
+                    </div>`;
+                }).join('');
 
                 div.innerHTML = `
                     <div class="flex justify-between items-center border-b border-hipo-border/60 pb-1.5">
@@ -2824,12 +2991,13 @@
                         </div>
                         <div class="text-right">
                             <span class="text-[10px] text-hipo-textMuted block">Saldo / Deuda Total</span>
-                            <strong class="${entry.totalDebt < 0 ? 'text-hipo-danger font-black text-sm' : 'text-hipo-success font-black text-sm'}">$${Math.abs(entry.totalDebt).toLocaleString('es-CL')}</strong>
+                            <strong class="${entry.totalDebt > 0 ? 'text-hipo-danger font-black text-sm' : 'text-hipo-success font-black text-sm'}">${fmtMoney(entry.totalDebt)}</strong>
                         </div>
                     </div>
                     <div class="space-y-1 pt-1">
                         ${entry.horses.length > 0 ? horseItems : '<div class="text-[11px] text-hipo-textMuted italic">No hay caballos asociados a esta cuenta.</div>'}
                     </div>
+                    <div class="text-right text-[10px] text-hipo-accent font-bold">Ver detalle &rarr;</div>
                 `;
                 dom.financeContent.appendChild(div);
             });
