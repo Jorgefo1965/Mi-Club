@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Lo Arcaya Pro v9.2.0 - Club Ecuestre</title>
+    <title>Lo Arcaya Pro v9.3.0 - Club Ecuestre</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
@@ -79,7 +79,7 @@
                         <h1 class="text-base font-black text-white tracking-tight leading-none">Lo Arcaya</h1>
                         <span id="cloudStatus" class="w-2 h-2 rounded-full bg-hipo-success inline-block shadow-[0_0_8px_#10b981]"></span>
                     </div>
-                    <span class="text-[10px] text-hipo-textMuted font-medium">Club Ecuestre • v9.2.0 Pro</span>
+                    <span class="text-[10px] text-hipo-textMuted font-medium">Club Ecuestre • v9.3.0 Pro</span>
                 </div>
             </div>
 
@@ -1930,6 +1930,7 @@
             dom.chkEsPropietario.addEventListener('change', togglePersonaFormBlocks);
             dom.chkEsAlumno.addEventListener('change', togglePersonaFormBlocks);
             dom.chkEsStaff.addEventListener('change', togglePersonaFormBlocks);
+            dom.pCargoStaff.addEventListener('change', togglePersonaFormBlocks);
             
             dom.personaForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
@@ -2393,9 +2394,16 @@
             return personas.some(p => Object.prototype.hasOwnProperty.call(p, 'activo'));
         }
 
+        // Staff que no necesita datos de caballos ni de alumno (la ficha termina en la clave de acceso).
+        // El Profesor queda fuera porque puede ser también dueño o alumno.
+        function esStaffSinCaballos() {
+            return dom.chkEsStaff.checked && ['Ordenanza', 'Herrero', 'Veterinario'].includes(dom.pCargoStaff.value);
+        }
+
         function togglePersonaFormBlocks() {
-            dom.blockPropietario.classList.toggle('hidden', !dom.chkEsPropietario.checked);
-            dom.blockAlumno.classList.toggle('hidden', !dom.chkEsAlumno.checked);
+            const soloStaff = esStaffSinCaballos();
+            dom.blockPropietario.classList.toggle('hidden', !dom.chkEsPropietario.checked || soloStaff);
+            dom.blockAlumno.classList.toggle('hidden', !dom.chkEsAlumno.checked || soloStaff);
             dom.blockStaff.classList.toggle('hidden', !dom.chkEsStaff.checked);
         }
 
@@ -2576,8 +2584,8 @@
                 dom.pVet.disabled = false;
                 dom.pMontoMax.disabled = false;
                 dom.pNivel.disabled = false;
-                dom.blockPropietario.style.display = 'block';
-                dom.blockAlumno.style.display = 'block';
+                dom.blockPropietario.style.display = '';
+                dom.blockAlumno.style.display = '';
             } else {
                 dom.pNombre.disabled = true;
                 dom.pPassword.disabled = true;
