@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Lo Arcaya Pro v9.5.0 - Club Ecuestre</title>
+    <title>Lo Arcaya Pro v9.7.0 - Club Ecuestre</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
@@ -79,7 +79,7 @@
                         <h1 class="text-base font-black text-white tracking-tight leading-none">Lo Arcaya</h1>
                         <span id="cloudStatus" class="w-2 h-2 rounded-full bg-hipo-success inline-block shadow-[0_0_8px_#10b981]"></span>
                     </div>
-                    <span class="text-[10px] text-hipo-textMuted font-medium">Club Ecuestre • v9.5.0 Pro</span>
+                    <span class="text-[10px] text-hipo-textMuted font-medium">Club Ecuestre • v9.7.0 Pro</span>
                 </div>
             </div>
 
@@ -206,7 +206,14 @@
                 <div class="flex items-center justify-between border-b border-hipo-border pb-2">
                     <h2 id="financeTitle" class="font-bold text-xs text-hipo-success">💰 Estado de Cuentas - Lo Arcaya</h2>
                 </div>
-                <p class="text-[10px] text-hipo-textMuted">Pincha una cuenta para ver el detalle por caballo y por evento.</p>
+                <div class="flex items-center justify-between gap-2">
+                    <p class="text-[10px] text-hipo-textMuted">Pincha una cuenta para ver el detalle por caballo y por evento.</p>
+                    <button type="button" id="btnFinanceAlDia" class="hidden shrink-0 text-[10px] text-hipo-accent font-bold border border-hipo-accent/40 rounded-lg px-2 py-1"></button>
+                </div>
+                <div id="pensionBar" class="hidden bg-hipo-bg p-2.5 rounded-xl border border-hipo-border space-y-1.5">
+                    <button id="btnCargarPension" type="button" class="w-full bg-hipo-accent/20 text-hipo-accent border border-hipo-accent/40 py-2 rounded-xl text-[11px] font-bold"></button>
+                    <p id="pensionHint" class="text-[10px] text-hipo-textMuted"></p>
+                </div>
                 <div id="financeContent" class="space-y-2"></div>
             </div>
         </main>
@@ -434,6 +441,20 @@
                     </div>
                 </div>
                 <div id="financeDetailBody" class="space-y-2.5 text-xs"></div>
+                <div id="financePayBar" class="hidden border-t border-hipo-border pt-2 space-y-2 text-xs">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-white">💵 Registrar pago</span>
+                        <button type="button" id="btnPayAll" class="text-[10px] text-hipo-accent font-bold">Seleccionar todo</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="date" id="payFecha" class="w-full p-2 rounded-xl text-xs">
+                        <select id="payForma" class="w-full p-2 rounded-xl text-xs font-bold text-white border">
+                            <option>Transferencia</option><option>Efectivo</option><option>Cheque</option><option>Otro</option>
+                        </select>
+                    </div>
+                    <input type="text" id="payNota" placeholder="Nota (opcional)" class="w-full p-2 rounded-xl text-xs">
+                    <button type="button" id="btnRegistrarPago" class="w-full bg-hipo-success/20 text-hipo-success border border-hipo-success/40 py-2 rounded-xl text-[11px] font-bold"></button>
+                </div>
             </div>
         </div>
 
@@ -821,6 +842,12 @@
                         <select id="hFormPropietarioSelect" class="w-full p-2 rounded-xl text-xs font-bold text-white border"></select>
                     </div>
 
+                    <div id="blockPension" class="hidden">
+                        <label class="block text-hipo-textMuted mb-1 font-bold">🏠 Pensión mensual ($)</label>
+                        <input type="number" id="hFormPension" min="0" step="1000" placeholder="Ej: 350000" class="w-full p-2 rounded-xl text-xs">
+                        <p class="text-[10px] text-hipo-textMuted mt-0.5">Se carga a la cuenta del propietario el día 1 de cada mes (solo caballos activos con propietario).</p>
+                    </div>
+
                     <div class="grid grid-cols-2 gap-2">
                         <div>
                             <label class="block text-hipo-textMuted mb-1">Alzada (m)</label>
@@ -909,7 +936,12 @@
         let campeonatoInscripciones = [];
         let camionViajes = [];
         let cargos = [];            // un registro por cada cobro a un caballo (vacunas, camión, propina...)
+        let pagosOk = false;        // true cuando cargos tiene las columnas de pago (09_pagos.sql)
+        let financeShowAll = false; // el administrador ve también las cuentas al día
+        let financeDetailPersona = null;
+        let pensionOk = false;      // true cuando la columna caballos.pension_mensual existe
         let cargosOk = false;       // true cuando la tabla "cargos" existe y se pudo leer
+        const MESES_ES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
         const PROPINA_DEFAULT = 15000; // propina de la ordenanza por caballo (se puede cambiar en cada viaje)
         let camionViajeCaballos = [];
         let activeHorseId = null;
@@ -1028,6 +1060,18 @@
             searchFullCampHorse: document.getElementById('searchFullCampHorse'),
             fullCampHorsesList: document.getElementById('fullCampHorsesList'),
             financeContent: document.getElementById('financeContent'),
+            pensionBar: document.getElementById('pensionBar'),
+            financePayBar: document.getElementById('financePayBar'),
+            payFecha: document.getElementById('payFecha'),
+            payForma: document.getElementById('payForma'),
+            payNota: document.getElementById('payNota'),
+            btnRegistrarPago: document.getElementById('btnRegistrarPago'),
+            btnPayAll: document.getElementById('btnPayAll'),
+            btnFinanceAlDia: document.getElementById('btnFinanceAlDia'),
+            btnCargarPension: document.getElementById('btnCargarPension'),
+            pensionHint: document.getElementById('pensionHint'),
+            blockPension: document.getElementById('blockPension'),
+            hFormPension: document.getElementById('hFormPension'),
             financeTitle: document.getElementById('financeTitle'),
             filterAllHorses: document.getElementById('filterAllHorses'),
             filterParticularHorses: document.getElementById('filterParticularHorses'),
@@ -1269,6 +1313,7 @@
                 ]);
                 logError('personas', pubP.error || fullP.error);
                 logError('caballos', pubH.error || fullH.error);
+                pensionOk = Array.isArray(fullH.data) && fullH.data.length > 0 && ('pension_mensual' in fullH.data[0]);
 
                 personas = mergeById(pubP.data, fullP.data).sort((a, b) => a.nombre.localeCompare(b.nombre));
                 const cData = mergeById(pubH.data, fullH.data).sort((a, b) => a.id - b.id);
@@ -1292,6 +1337,7 @@
                         feedN: h.rac_noche,
                         notes: h.notas,
                         balance: Number(h.saldo || 0),
+                        pension: Number(h.pension_mensual || 0),
                         proxVacuna: h.prox_vacuna,
                         proxDesparasitado: h.prox_desparasitado,
                         proxDientes: h.prox_dientes
@@ -1328,6 +1374,7 @@
                 if (rViajes.data) camionViajes = rViajes.data;
                 if (rViajeCab.data) camionViajeCaballos = rViajeCab.data;
                 cargosOk = !rCargos.error;
+                pagosOk = cargosOk && (!rCargos.data || rCargos.data.length === 0 || ('pagado' in rCargos.data[0]));
                 cargos = rCargos.data || [];
 
                 await ensureAllActiveHorsesInActiveCampaigns();
@@ -1696,6 +1743,11 @@
             dom.vValorCamion.addEventListener('input', updateViajeCostHint);
             dom.vPropina.addEventListener('input', updateViajeCostHint);
             dom.vCaballosChecklist.addEventListener('change', updateViajeCostHint);
+            dom.btnCargarPension.addEventListener('click', () => window.cargarPensionMes());
+            dom.btnFinanceAlDia.addEventListener('click', () => { financeShowAll = !financeShowAll; renderFinance(); });
+            dom.btnRegistrarPago.addEventListener('click', registrarPago);
+            dom.btnPayAll.addEventListener('click', payToggleAll);
+            dom.financeDetailBody.addEventListener('change', (e) => { if (e.target.classList && e.target.classList.contains('payCheck')) updatePaySel(); });
             dom.btnCloseFinanceDetail.addEventListener('click', closeFinanceDetail);
             dom.financeDetailModal.addEventListener('click', (e) => { if (e.target === dom.financeDetailModal) closeFinanceDetail(); });
 
@@ -2205,6 +2257,7 @@
                     rac_noche: dom.hFormRacN.value.trim(),
                     notas: dom.hFormNotas.value.trim()
                 };
+                if (pensionOk) payload.pension_mensual = Math.max(0, Number(dom.hFormPension.value) || 0);
 
                 let res = isNewHorse 
                     ? await db.from('caballos').insert([payload]).select()
@@ -2886,10 +2939,10 @@
 
         // Lo que se le debe cobrar a un caballo: la suma de sus cargos
         function horseDebt(horseId) {
-            return cargos.filter(c => c.caballo_id == horseId).reduce((acc, c) => acc + Number(c.monto || 0), 0);
+            return cargos.filter(c => c.caballo_id == horseId && !c.pagado).reduce((acc, c) => acc + Number(c.monto || 0), 0);
         }
 
-        const CARGO_ICONS = { vacuna: '💉', desparasitante: '🪱', camion: '🚚', propina: '🧹', otro: '💰' };
+        const CARGO_ICONS = { vacuna: '💉', desparasitante: '🪱', camion: '🚚', propina: '🧹', pension: '🏠', otro: '💰' };
 
         // Junta los cargos de un caballo por evento (una campaña o un viaje)
         function groupCargos(list) {
@@ -2907,16 +2960,19 @@
             const p = personas.find(x => x.id == personaId);
             if (!p) return;
             if (currentRole !== 'admin' && (!currentPersonaUser || currentPersonaUser.id != p.id)) return;
+            financeDetailPersona = p.id;
+            const canPay = currentRole === 'admin' && pagosOk;
 
             const pHorses = horses.filter(h => h.ownerPersonaId == p.id);
             let total = 0;
             const sections = pHorses.map(h => {
-                const list = cargos.filter(c => c.caballo_id == h.id);
+                const all = cargos.filter(c => c.caballo_id == h.id);
+                const list = all.filter(c => !c.pagado);
                 const sub = list.reduce((acc, c) => acc + Number(c.monto || 0), 0);
                 total += sub;
                 const groups = groupCargos(list);
                 const body = groups.length === 0
-                    ? '<div class="text-[11px] text-hipo-textMuted italic">Sin cargos registrados.</div>'
+                    ? `<div class="text-[11px] text-hipo-textMuted italic">${all.length ? '✔ Al día, sin cobros pendientes.' : 'Sin cargos registrados.'}</div>`
                     : groups.map(g => `
                         <div class="pl-2 border-l-2 border-hipo-border space-y-0.5">
                             <div class="flex justify-between gap-2 text-[11px]">
@@ -2924,32 +2980,181 @@
                                 <span class="text-hipo-danger font-bold shrink-0">${fmtMoney(g.total)}</span>
                             </div>
                             ${g.items.map(it => `
-                                <div class="flex justify-between gap-2 text-[10px] text-hipo-textMuted pl-4">
-                                    <span>${esc(it.concepto)}</span><span class="shrink-0">${fmtMoney(it.monto)}</span>
-                                </div>`).join('')}
+                                <label class="flex items-center justify-between gap-2 text-[10px] text-hipo-textMuted pl-4">
+                                    <span class="flex items-center gap-1.5 flex-1">${canPay ? `<input type="checkbox" class="payCheck" data-id="${it.id}" data-horse="${h.id}" data-monto="${Number(it.monto || 0)}">` : ''}<span>${esc(it.concepto)}</span></span>
+                                    <span class="shrink-0">${fmtMoney(it.monto)}</span>
+                                </label>`).join('')}
                         </div>`).join('');
                 return `
                     <div class="bg-hipo-bg p-3 rounded-xl border border-hipo-border space-y-2">
                         <div class="flex justify-between items-center border-b border-hipo-border/60 pb-1.5">
                             <strong class="text-white text-sm">🐎 ${esc(h.name)} <span class="text-[10px] text-hipo-textMuted font-normal">${esc(h.box)}</span></strong>
-                            <strong class="${sub > 0 ? 'text-hipo-danger' : 'text-slate-300'} text-sm">${fmtMoney(sub)}</strong>
+                            <span class="flex items-center gap-2">
+                                ${canPay && list.length ? `<button type="button" onclick="payToggleHorse(${h.id})" class="text-[10px] text-hipo-accent font-bold">Todo</button>` : ''}
+                                <strong class="${sub > 0 ? 'text-hipo-danger' : 'text-slate-300'} text-sm">${fmtMoney(sub)}</strong>
+                            </span>
                         </div>
                         ${body}
                     </div>`;
             }).join('');
 
+            // Cobros ya pagados, juntos por pago (fecha, forma y nota)
+            const ids = pHorses.map(h => h.id);
+            const paid = cargos.filter(c => c.pagado && ids.includes(c.caballo_id));
+            let paidHtml = '';
+            if (paid.length) {
+                const byPay = {};
+                paid.forEach(c => {
+                    const k = [c.fecha_pago || '', c.forma_pago || '', c.nota_pago || ''].join('|');
+                    (byPay[k] = byPay[k] || { fecha: c.fecha_pago, forma: c.forma_pago, nota: c.nota_pago, items: [] }).items.push(c);
+                });
+                const paidTotal = paid.reduce((a, c) => a + Number(c.monto || 0), 0);
+                paidHtml = `
+                    <details class="bg-hipo-bg p-3 rounded-xl border border-hipo-border">
+                        <summary class="text-[11px] font-bold text-hipo-success cursor-pointer">✔ Pagados (${paid.length} · ${fmtMoney(paidTotal)})</summary>
+                        <div class="space-y-2 pt-2">
+                            ${Object.values(byPay).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).map(g => `
+                                <div class="space-y-0.5">
+                                    <div class="text-[10px] text-hipo-success font-bold">${esc(String(g.fecha || '').slice(0, 10))} · ${esc(g.forma || '')}${g.nota ? ' · ' + esc(g.nota) : ''}</div>
+                                    ${g.items.map(c => {
+                                        const hh = horses.find(x => x.id == c.caballo_id);
+                                        return `<div class="flex justify-between gap-2 text-[10px] text-hipo-textMuted pl-3">
+                                            <span>${esc(hh ? hh.name : '')} · ${esc(c.evento)} · ${esc(c.concepto)}</span>
+                                            <span class="shrink-0 flex items-center gap-2">${fmtMoney(c.monto)}${canPay ? `<button type="button" onclick="deshacerPago(${c.id})" class="text-hipo-danger font-bold">Deshacer</button>` : ''}</span>
+                                        </div>`;
+                                    }).join('')}
+                                </div>`).join('')}
+                        </div>
+                    </details>`;
+            }
+
             dom.financeDetailTitle.textContent = p.nombre;
             dom.financeDetailTotal.textContent = fmtMoney(total);
             dom.financeDetailTotal.className = (total > 0 ? 'text-hipo-danger' : 'text-hipo-success') + ' text-sm font-black';
-            dom.financeDetailBody.innerHTML = sections || '<div class="text-hipo-textMuted text-center py-4 text-xs">No hay caballos asociados a esta cuenta.</div>';
+            dom.financeDetailBody.innerHTML = (sections || '<div class="text-hipo-textMuted text-center py-4 text-xs">No hay caballos asociados a esta cuenta.</div>') + paidHtml;
+            dom.financePayBar.classList.toggle('hidden', !(canPay && total > 0));
+            dom.payFecha.value = getTodayStr();
+            updatePaySel();
             dom.financeDetailModal.classList.remove('hidden');
+        };
+
+        function payChecks() { return Array.from(dom.financeDetailBody.querySelectorAll('.payCheck')); }
+
+        function updatePaySel() {
+            const sel = payChecks().filter(c => c.checked);
+            const monto = sel.reduce((a, c) => a + Number(c.dataset.monto || 0), 0);
+            dom.btnRegistrarPago.disabled = sel.length === 0;
+            dom.btnRegistrarPago.classList.toggle('opacity-50', sel.length === 0);
+            dom.btnRegistrarPago.textContent = sel.length ? `✔ Marcar como pagado (${sel.length} cobro(s) · ${fmtMoney(monto)})` : 'Marca los cobros que pagó';
+        }
+
+        window.payToggleHorse = function(horseId) {
+            const cs = payChecks().filter(c => c.dataset.horse == horseId);
+            const all = cs.every(c => c.checked);
+            cs.forEach(c => { c.checked = !all; });
+            updatePaySel();
+        };
+
+        function payToggleAll() {
+            const cs = payChecks();
+            const all = cs.length > 0 && cs.every(c => c.checked);
+            cs.forEach(c => { c.checked = !all; });
+            updatePaySel();
+        }
+
+        async function refreshAfterPay() {
+            await fetchCloudData();
+            if (financeDetailPersona != null && !dom.financeDetailModal.classList.contains('hidden')) openFinanceDetail(financeDetailPersona);
+        }
+
+        async function registrarPago() {
+            if (currentRole !== 'admin' || !pagosOk) return;
+            const sel = payChecks().filter(c => c.checked);
+            if (sel.length === 0) return;
+            const fecha = dom.payFecha.value;
+            if (!fecha) { alert("Indica la fecha del pago."); return; }
+            const forma = dom.payForma.value;
+            const monto = sel.reduce((a, c) => a + Number(c.dataset.monto || 0), 0);
+            if (!confirm(`Registrar el pago de ${sel.length} cobro(s) por ${fmtMoney(monto)} (${forma}, ${fecha})?`)) return;
+            dom.btnRegistrarPago.disabled = true;
+            const r = await db.from('cargos').update({ pagado: true, fecha_pago: fecha, forma_pago: forma, nota_pago: dom.payNota.value.trim() || null }).in('id', sel.map(c => Number(c.dataset.id)));
+            if (r.error) { alert("Error: " + r.error.message); updatePaySel(); return; }
+            dom.payNota.value = '';
+            await refreshAfterPay();
+        }
+
+        window.deshacerPago = async function(id) {
+            if (currentRole !== 'admin' || !pagosOk) return;
+            const c = cargos.find(x => x.id == id);
+            if (!c) return;
+            if (!confirm(`Deshacer el pago de "${c.evento} · ${c.concepto}" por ${fmtMoney(c.monto)}? Volverá a quedar pendiente.`)) return;
+            const r = await db.from('cargos').update({ pagado: false, fecha_pago: null, forma_pago: null, nota_pago: null }).eq('id', id);
+            if (r.error) { alert("Error: " + r.error.message); return; }
+            await refreshAfterPay();
         };
 
         function closeFinanceDetail() {
             dom.financeDetailModal.classList.add('hidden');
         }
 
+        // Pensión del mes en curso: caballos activos con dueño y valor definido que aún no tienen su cobro
+        function pensionPeriodo() { return getTodayStr().slice(0, 7) + '-01'; }
+        function pensionEtiqueta() {
+            const t = getTodayStr();
+            return MESES_ES[Number(t.slice(5, 7)) - 1] + ' ' + t.slice(0, 4);
+        }
+        function pensionesPendientes() {
+            const per = pensionPeriodo();
+            return horses.filter(h => h.active && h.ownerPersonaId && h.pension > 0 &&
+                !cargos.some(c => c.tipo === 'pension' && c.caballo_id == h.id && String(c.periodo || c.fecha).slice(0, 10) === per));
+        }
+
+        window.cargarPensionMes = async function() {
+            if (currentRole !== 'admin') return;
+            const pend = pensionesPendientes();
+            if (pend.length === 0) return;
+            const total = pend.reduce((a, h) => a + h.pension, 0);
+            if (!confirm(`Cargar la pensión de ${pensionEtiqueta()} a ${pend.length} caballo(s) por ${fmtMoney(total)} en total?`)) return;
+            dom.btnCargarPension.disabled = true;
+            const r = await db.rpc('cargar_pensiones');
+            dom.btnCargarPension.disabled = false;
+            if (r.error) {
+                const m = String(r.error.message || '');
+                if (r.error.code === 'PGRST202' || r.error.code === '42883' || /cargar_pensiones/.test(m)) {
+                    alert("⚠️ Falta preparar la base de datos. Ejecuta el archivo 08_pension.sql en Supabase y vuelve a intentar.");
+                } else {
+                    alert("Error: " + m);
+                }
+                return;
+            }
+            alert(`✔ Pensión cargada a ${r.data} caballo(s).`);
+            fetchCloudData();
+        };
+
+        function renderPensionBar() {
+            const show = currentRole === 'admin' && cargosOk && pensionOk;
+            dom.pensionBar.classList.toggle('hidden', !show);
+            if (!show) return;
+            const pend = pensionesPendientes();
+            const conValor = horses.filter(h => h.active && h.ownerPersonaId && h.pension > 0).length;
+            if (pend.length > 0) {
+                const total = pend.reduce((a, h) => a + h.pension, 0);
+                dom.btnCargarPension.textContent = `🏠 Cargar pensión de ${pensionEtiqueta()} (${pend.length} caballo(s) · ${fmtMoney(total)})`;
+                dom.btnCargarPension.disabled = false;
+                dom.btnCargarPension.classList.remove('opacity-50');
+            } else {
+                dom.btnCargarPension.textContent = conValor > 0 ? `✔ Pensión de ${pensionEtiqueta()} al día` : '🏠 Aún no hay caballos con pensión definida';
+                dom.btnCargarPension.disabled = true;
+                dom.btnCargarPension.classList.add('opacity-50');
+            }
+            dom.pensionHint.textContent = 'La pensión se carga sola el día 1 de cada mes según el valor de la ficha de cada caballo. Este botón sirve si hay que cargarla antes o si faltó algún caballo.';
+        }
+
         function renderFinance() {
+            renderPensionBar();
+            const showToggle = currentRole === 'admin' && pagosOk;
+            dom.btnFinanceAlDia.classList.toggle('hidden', !showToggle);
+            dom.btnFinanceAlDia.textContent = financeShowAll ? 'Ocultar cuentas al día' : 'Ver cuentas al día';
             dom.financeContent.innerHTML = '';
             dom.financeTitle.textContent = "💰 Estado de Cuentas - Lo Arcaya";
 
@@ -2958,8 +3163,13 @@
                 if (currentRole === 'client' && currentPersonaUser && p.id !== currentPersonaUser.id) return;
                 const pHorses = horses.filter(h => h.ownerPersonaId == p.id);
                 const totalDebt = pHorses.reduce((acc, h) => acc + horseDebt(h.id), 0);
-                // El administrador ve solo las cuentas con deuda; cada socio siempre ve la suya
-                if (currentRole === 'admin' && !pHorses.some(h => horseDebt(h.id) > 0)) return;
+                // El administrador ve solo las cuentas con deuda pendiente (o todas, si lo pide); cada socio siempre ve la suya
+                if (currentRole === 'admin') {
+                    const visible = financeShowAll
+                        ? pHorses.some(h => cargos.some(c => c.caballo_id == h.id))
+                        : pHorses.some(h => horseDebt(h.id) > 0);
+                    if (!visible) return;
+                }
                 entries.push({ persona: p, totalDebt: totalDebt, horses: pHorses });
             });
             entries.sort((a, b) => b.totalDebt - a.totalDebt);
@@ -3069,6 +3279,7 @@
             dom.hFormId.value = '';
             populatePropietariosDropdown();
             populateHerrerosDropdown();
+            dom.blockPension.classList.toggle('hidden', !pensionOk);
 
             if (id) {
                 const h = horses.find(item => item.id === id);
@@ -3092,6 +3303,7 @@
                     dom.hFormRacT.value = h.feedT || '';
                     dom.hFormRacN.value = h.feedN || '';
                     dom.hFormNotas.value = h.notes || '';
+                    dom.hFormPension.value = h.pension > 0 ? h.pension : '';
                 }
             } else { 
                 dom.horseModalTitle.textContent = '🐴 Agregar Nuevo Caballo';
