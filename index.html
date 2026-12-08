@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Lo Arcaya Pro v9.9.2 - Club Ecuestre</title>
+    <title>Lo Arcaya Pro v9.10.0 - Club Ecuestre</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
@@ -79,7 +79,7 @@
                         <h1 class="text-base font-black text-white tracking-tight leading-none">Lo Arcaya</h1>
                         <span id="cloudStatus" class="w-2 h-2 rounded-full bg-hipo-success inline-block shadow-[0_0_8px_#10b981]"></span>
                     </div>
-                    <span class="text-[10px] text-hipo-textMuted font-medium">Club Ecuestre • v9.9.2 Pro</span>
+                    <span class="text-[10px] text-hipo-textMuted font-medium">Club Ecuestre • v9.10.0 Pro</span>
                 </div>
             </div>
 
@@ -469,6 +469,7 @@
                     <button id="btnCloseCatalogo" type="button" class="text-hipo-textMuted text-lg font-bold">&times;</button>
                 </div>
                 <div id="catalogoList" class="space-y-1 text-xs"></div>
+                <button type="button" id="btnCatTipos" class="hidden w-full bg-hipo-bg border border-hipo-border text-hipo-accent py-1.5 rounded-xl text-[11px] font-bold">⚙️ Administrar categorías</button>
                 <form id="catalogoForm" class="bg-hipo-bg p-3 rounded-xl border border-hipo-border space-y-2 text-xs">
                     <input type="hidden" id="catId">
                     <span id="catFormTitle" class="font-bold text-hipo-warning text-[11px] block">➕ Nuevo alimento</span>
@@ -499,6 +500,30 @@
                 </div>
                 <div id="hojaBody" class="space-y-1.5 text-xs"></div>
                 <div id="hojaTotales" class="hidden bg-hipo-bg p-2.5 rounded-xl border border-hipo-border text-[11px] space-y-1"></div>
+            </div>
+        </div>
+
+        <div id="tiposModal" style="z-index:60" class="fixed inset-0 modal-backdrop hidden z-50 flex items-center justify-center p-3">
+            <div class="bg-hipo-card w-full max-w-md rounded-2xl border border-hipo-border p-4 space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-hipo-border pb-2">
+                    <h3 class="text-sm font-bold text-white">⚙️ Categorías de alimentos</h3>
+                    <button id="btnCloseTipos" type="button" class="text-hipo-textMuted text-lg font-bold">&times;</button>
+                </div>
+                <div id="tiposList" class="space-y-1 text-xs"></div>
+                <form id="tiposForm" class="bg-hipo-bg p-3 rounded-xl border border-hipo-border space-y-2 text-xs">
+                    <input type="hidden" id="tipoClave">
+                    <span id="tipoFormTitle" class="font-bold text-hipo-warning text-[11px] block">➕ Nueva categoría</span>
+                    <input type="text" id="tipoNombre" placeholder="Nombre (ej: Heno, Vitaminas)" class="w-full p-2 rounded-xl text-xs">
+                    <div>
+                        <span class="text-hipo-textMuted text-[10px] block mb-1">Unidades permitidas (la primera es la habitual)</span>
+                        <div id="tipoUnidades" class="flex flex-wrap gap-x-3 gap-y-1"></div>
+                    </div>
+                    <label class="flex items-center gap-2 text-hipo-textMuted"><input type="checkbox" id="tipoMarca"> La marca es obligatoria</label>
+                    <div class="flex gap-2">
+                        <button type="submit" id="btnTipoSave" class="flex-1 bg-hipo-accent text-hipo-bg font-black py-2 rounded-xl text-xs">Agregar</button>
+                        <button type="button" id="btnTipoCancel" class="hidden px-3 bg-hipo-card border border-hipo-border text-hipo-textMuted py-2 rounded-xl text-xs font-bold">Cancelar</button>
+                    </div>
+                </form>
             </div>
         </div>
 
@@ -1022,6 +1047,8 @@
         let racionesOk = false;     // true cuando existen las tablas alimentos y raciones (10_alimentacion.sql)
         let activeRacionHorseId = null;
         let hojaComida = 'manana';
+        let tiposAlim = [];         // categorías de alimentos (tabla alimento_tipos)
+        let tiposOk = false;        // true cuando existe la tabla de categorías (12_categorias.sql)
         let catDesdeRacion = false;   // el catálogo se abrió desde la ración: al crear un alimento se vuelve a ella con el alimento elegido
         let pagosOk = false;        // true cuando cargos tiene las columnas de pago (09_pagos.sql)
         let financeShowAll = false; // el administrador ve también las cuentas al día
@@ -1431,7 +1458,7 @@
                     }));
                 }
 
-                const [rCamps, rDet, rChamp, rIns, rViajes, rViajeCab, rCargos, rAlim, rRac] = await Promise.all([
+                const [rCamps, rDet, rChamp, rIns, rViajes, rViajeCab, rCargos, rAlim, rRac, rTipos] = await Promise.all([
                     db.from('campanas_sanitarias').select('*').order('id', { ascending: false }),
                     db.from('campana_detalles').select('*, caballos(*)'),
                     db.from('campeonatos').select('*').order('fecha_inicio', { ascending: false }),
@@ -1440,7 +1467,8 @@
                     db.from('camion_viaje_caballos').select('*'),
                     db.from('cargos').select('*').order('fecha', { ascending: false }).order('id', { ascending: true }),
                     db.from('alimentos').select('*').order('nombre', { ascending: true }),
-                    db.from('raciones').select('*').order('id', { ascending: true })
+                    db.from('raciones').select('*').order('id', { ascending: true }),
+                    db.from('alimento_tipos').select('*').order('orden', { ascending: true }).order('nombre', { ascending: true })
                 ]);
                 logError('campañas', rCamps.error || rDet.error);
                 logError('campeonatos', rChamp.error || rIns.error);
@@ -1468,6 +1496,8 @@
                 racionesOk = !rAlim.error && !rRac.error;
                 alimentos = racionesOk ? (rAlim.data || []) : [];
                 raciones = racionesOk ? (rRac.data || []) : [];
+                tiposOk = racionesOk && !rTipos.error && (rTipos.data || []).length > 0;
+                tiposAlim = tiposOk ? rTipos.data : [];
 
                 await ensureAllActiveHorsesInActiveCampaigns();
 
@@ -1879,7 +1909,7 @@
                 isAuthorizedTeacher = false;
                 // Al salir se borran los datos cargados en memoria
                 personas = []; horses = []; campaigns = []; campaignDetailsMap = {};
-                campeonatos = []; campeonatoInscripciones = []; camionViajes = []; camionViajeCaballos = []; cargos = []; cargosOk = false; alimentos = []; raciones = []; racionesOk = false;
+                campeonatos = []; campeonatoInscripciones = []; camionViajes = []; camionViajeCaballos = []; cargos = []; cargosOk = false; alimentos = []; raciones = []; racionesOk = false; tiposAlim = []; tiposOk = false;
                 populateLoginRoleDropdown();
             });
 
@@ -2993,7 +3023,27 @@
             otro:               { label: 'Otro',          full: 'Otro',                cls: 'bg-hipo-border text-slate-300',        unidades: ['kg', 'g', 'l', 'ml', 'medida', 'galleta', 'porción'], marca: false }
         };
         const ALIM_TIPO_ALIAS = { liquido: 'suplemento_liquido', polvo: 'suplemento_polvo' };
-        function tipoInfo(t) { return ALIM_TIPOS[ALIM_TIPO_ALIAS[t] || t] || ALIM_TIPOS.otro; }
+        const TIPO_COLORES = ['bg-hipo-purple/20 text-hipo-purple', 'bg-hipo-warning/20 text-hipo-warning', 'bg-hipo-accent/20 text-hipo-accent', 'bg-hipo-success/20 text-hipo-success', 'bg-hipo-danger/20 text-hipo-danger'];
+        const TODAS_UNIDADES = ['kg', 'g', 'l', 'ml', 'medida', 'galleta', 'porción'];
+        function colorTipo(k) { let h = 0; for (const ch of String(k)) h = (h * 31 + ch.charCodeAt(0)) % 997; return TIPO_COLORES[h % TIPO_COLORES.length]; }
+        function tipoInfo(t) {
+            const k = ALIM_TIPO_ALIAS[t] || t;
+            if (tiposOk) {
+                const row = tiposAlim.find(x => x.clave === k);
+                if (row) {
+                    const b = ALIM_TIPOS[k];
+                    return { label: b && row.nombre === b.full ? b.label : row.nombre, full: row.nombre, cls: b ? b.cls : colorTipo(k),
+                             unidades: (row.unidades && row.unidades.length) ? row.unidades : ['kg'], marca: !!row.requiere_marca };
+                }
+            }
+            return ALIM_TIPOS[k] || ALIM_TIPOS.otro;
+        }
+        function tipoLista() {
+            return tiposOk ? tiposAlim.map(r => ({ clave: r.clave, ...tipoInfo(r.clave) })) : Object.keys(ALIM_TIPOS).map(k => ({ clave: k, ...ALIM_TIPOS[k] }));
+        }
+        function tipoOptionsHtml(selected) {
+            return tipoLista().map(t => `<option value="${t.clave}" ${t.clave === selected ? 'selected' : ''}>${esc(t.full)}</option>`).join('');
+        }
         function alimLabel(a) {
             if (!a) return '(alimento eliminado)';
             return a.marca ? `${a.nombre} (${a.marca})` : a.nombre;
@@ -3162,7 +3212,7 @@
             $('catId').value = '';
             $('catNombre').value = '';
             $('catMarca').value = '';
-            $('catTipo').innerHTML = Object.keys(ALIM_TIPOS).map(k => `<option value="${k}">${ALIM_TIPOS[k].full}</option>`).join('');
+            $('catTipo').innerHTML = tipoOptionsHtml();
             refreshCatalogoTipo();
             $('catFormTitle').textContent = '➕ Nuevo alimento';
             $('btnCatSave').textContent = 'Agregar';
@@ -3188,6 +3238,7 @@
             if (currentRole !== 'admin' || !racionesOk) return;
             resetCatalogoForm();
             renderCatalogo();
+            document.getElementById('btnCatTipos').classList.toggle('hidden', !tiposOk);
             document.getElementById('catalogoModal').classList.remove('hidden');
         };
 
@@ -3307,6 +3358,82 @@
             }
         }
 
+        // ---- Categorías de alimentos (administrador)
+        function resetTipoForm() {
+            const $ = id => document.getElementById(id);
+            $('tipoClave').value = '';
+            $('tipoNombre').value = '';
+            $('tipoMarca').checked = false;
+            $('tipoUnidades').innerHTML = TODAS_UNIDADES.map(u => `<label class="flex items-center gap-1 text-hipo-textMuted"><input type="checkbox" class="tipoUn" value="${u}" ${u === 'kg' ? 'checked' : ''}> ${u}</label>`).join('');
+            $('tipoFormTitle').textContent = '➕ Nueva categoría';
+            $('btnTipoSave').textContent = 'Agregar';
+            $('btnTipoCancel').classList.add('hidden');
+        }
+        function usosTipo(clave) { return alimentos.filter(a => (ALIM_TIPO_ALIAS[a.tipo] || a.tipo) === clave).length; }
+        function renderTipos() {
+            document.getElementById('tiposList').innerHTML = tiposAlim.map(t => {
+                const info = tipoInfo(t.clave), usos = usosTipo(t.clave);
+                return `<div class="flex items-center justify-between gap-2 bg-hipo-bg p-2 rounded-xl border border-hipo-border">
+                    <span><span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${info.cls}">${esc(t.nombre)}</span>
+                        <span class="text-hipo-textMuted text-[10px]">· ${esc(info.unidades.join(', '))}${info.marca ? ' · marca obligatoria' : ''}${usos ? ` · ${usos} alimento(s)` : ''}</span></span>
+                    <span class="shrink-0 flex items-center gap-2">
+                        <button type="button" onclick="editTipo('${t.clave}')" class="text-hipo-accent" aria-label="Editar">✏️</button>
+                        <button type="button" onclick="deleteTipo('${t.clave}')" class="text-hipo-danger" aria-label="Eliminar">🗑</button></span>
+                </div>`;
+            }).join('');
+        }
+        window.openTipos = function() {
+            if (currentRole !== 'admin' || !tiposOk) return;
+            resetTipoForm(); renderTipos();
+            document.getElementById('tiposModal').classList.remove('hidden');
+        };
+        window.editTipo = function(clave) {
+            const t = tiposAlim.find(x => x.clave === clave); if (!t) return;
+            const $ = id => document.getElementById(id);
+            $('tipoClave').value = t.clave; $('tipoNombre').value = t.nombre; $('tipoMarca').checked = !!t.requiere_marca;
+            $('tipoUnidades').querySelectorAll('.tipoUn').forEach(c => { c.checked = (t.unidades || []).includes(c.value); });
+            $('tipoFormTitle').textContent = '✏️ Editar categoría'; $('btnTipoSave').textContent = 'Guardar cambios'; $('btnTipoCancel').classList.remove('hidden');
+        };
+        window.deleteTipo = async function(clave) {
+            const t = tiposAlim.find(x => x.clave === clave); if (!t || currentRole !== 'admin') return;
+            const usos = usosTipo(clave);
+            if (usos) { alert(`No se puede eliminar "${t.nombre}": ${usos} alimento(s) la usan. Cámbialos de categoría primero.`); return; }
+            if (!confirm(`¿Eliminar la categoría "${t.nombre}"?`)) return;
+            const res = await db.from('alimento_tipos').delete().eq('clave', clave);
+            if (res.error) { alert("Error: " + res.error.message); return; }
+            await fetchCloudData(); renderTipos(); refreshTipoSelect();
+        };
+        function refreshTipoSelect() {
+            const sel = document.getElementById('catTipo'), prev = sel.value;
+            sel.innerHTML = tipoOptionsHtml(prev);
+            if (!tiposAlim.some(t => t.clave === sel.value) && tiposOk) sel.value = tiposAlim[0].clave;
+            refreshCatalogoTipo();
+        }
+        function nuevaClaveTipo(nombre) {
+            let base = nombre.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'categoria';
+            let k = base, n = 2;
+            while (tiposAlim.some(t => t.clave === k)) k = base + '_' + (n++);
+            return k;
+        }
+        async function saveTipo(e) {
+            e.preventDefault();
+            if (currentRole !== 'admin' || !tiposOk) return;
+            const $ = id => document.getElementById(id);
+            const nombre = $('tipoNombre').value.trim();
+            if (!nombre) { alert("Escribe el nombre de la categoría."); return; }
+            const unidades = TODAS_UNIDADES.filter(u => { const c = $('tipoUnidades').querySelector(`.tipoUn[value="${u}"]`); return c && c.checked; });
+            if (!unidades.length) { alert("Elige al menos una unidad."); return; }
+            const payload = { nombre: nombre, unidades: unidades, requiere_marca: $('tipoMarca').checked };
+            const clave = $('tipoClave').value;
+            $('btnTipoSave').disabled = true;
+            const res = clave
+                ? await db.from('alimento_tipos').update(payload).eq('clave', clave)
+                : await db.from('alimento_tipos').insert([{ clave: nuevaClaveTipo(nombre), ...payload, orden: tiposAlim.reduce((m, t) => Math.max(m, Number(t.orden) || 0), 0) + 1 }]);
+            $('btnTipoSave').disabled = false;
+            if (res.error) { alert(res.error.code === '23505' ? "Ya existe una categoría con ese nombre." : "Error: " + res.error.message); return; }
+            await fetchCloudData(); resetTipoForm(); renderTipos(); refreshTipoSelect(); renderCatalogo();
+        }
+
         function initAlimentacion() {
             const $ = id => document.getElementById(id);
             $('btnHojaAlim').addEventListener('click', () => window.openHojaAlim());
@@ -3326,6 +3453,11 @@
             $('catalogoForm').addEventListener('submit', saveAlimento);
             $('catTipo').addEventListener('change', () => refreshCatalogoTipo());
             $('btnCatCancel').addEventListener('click', resetCatalogoForm);
+            $('btnCatTipos').addEventListener('click', () => window.openTipos());
+            $('btnCloseTipos').addEventListener('click', () => $('tiposModal').classList.add('hidden'));
+            $('tiposModal').addEventListener('click', (e) => { if (e.target === $('tiposModal')) $('tiposModal').classList.add('hidden'); });
+            $('tiposForm').addEventListener('submit', saveTipo);
+            $('btnTipoCancel').addEventListener('click', resetTipoForm);
             $('btnAbrirRacion').addEventListener('click', () => { const id = dom.hFormId.value; if (!id) { alert("Guarda primero el caballo para armar su ración."); return; } window.openRacionModal(id); });
             $('btnEditRacionDetail').addEventListener('click', () => { if (activeHorseId != null) window.openRacionModal(activeHorseId); });
         }
