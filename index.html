@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Lo Arcaya Pro v9.7.0 - Club Ecuestre</title>
+    <title>Lo Arcaya Pro v9.8.0 - Club Ecuestre</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
@@ -79,7 +79,7 @@
                         <h1 class="text-base font-black text-white tracking-tight leading-none">Lo Arcaya</h1>
                         <span id="cloudStatus" class="w-2 h-2 rounded-full bg-hipo-success inline-block shadow-[0_0_8px_#10b981]"></span>
                     </div>
-                    <span class="text-[10px] text-hipo-textMuted font-medium">Club Ecuestre • v9.7.0 Pro</span>
+                    <span class="text-[10px] text-hipo-textMuted font-medium">Club Ecuestre • v9.8.0 Pro</span>
                 </div>
             </div>
 
@@ -175,6 +175,11 @@
                 <button id="btnOpenNewHorseModal" class="bg-hipo-accent hover:bg-hipo-accentHover text-hipo-bg font-black px-3 py-2.5 rounded-xl text-xs shrink-0 shadow-md">
                     ➕ Nuevo
                 </button>
+            </div>
+
+            <div id="alimBar" class="hidden flex gap-2">
+                <button id="btnHojaAlim" type="button" class="flex-1 bg-hipo-card border border-hipo-border text-hipo-accent py-2 rounded-xl text-[11px] font-bold">🍽️ Hoja de alimentación</button>
+                <button id="btnCatalogoAlim" type="button" class="hidden flex-1 bg-hipo-card border border-hipo-border text-hipo-accent py-2 rounded-xl text-[11px] font-bold">🥕 Catálogo de alimentos</button>
             </div>
 
             <input type="text" id="searchHorse" placeholder="🔍 Buscar caballo, dueño o filtro..." class="w-full p-2.5 rounded-xl text-xs border">
@@ -425,6 +430,77 @@
         </div>
 
         <!-- MODAL DETALLE DE CUENTA -->
+        <div id="racionModal" class="fixed inset-0 modal-backdrop hidden z-50 flex items-center justify-center p-3">
+            <div class="bg-hipo-card w-full max-w-md rounded-2xl border border-hipo-border p-4 space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-hipo-border pb-2">
+                    <h3 id="racionTitle" class="text-sm font-bold text-white">🍽️ Ración</h3>
+                    <button id="btnCloseRacion" type="button" class="text-hipo-textMuted text-lg font-bold">&times;</button>
+                </div>
+                <div id="racionLegacy" class="hidden bg-hipo-bg p-2 rounded-xl border border-hipo-border text-[10px] text-hipo-textMuted"></div>
+                <div id="racionBody" class="space-y-2.5 text-xs"></div>
+                <form id="racionForm" class="bg-hipo-bg p-3 rounded-xl border border-hipo-border space-y-2 text-xs">
+                    <input type="hidden" id="racionItemId">
+                    <span id="racionFormTitle" class="font-bold text-hipo-warning text-[11px] block">➕ Agregar alimento</span>
+                    <div class="grid grid-cols-2 gap-2">
+                        <select id="racionComida" class="w-full p-2 rounded-xl text-xs font-bold text-white border">
+                            <option value="manana">Mañana</option><option value="tarde">Tarde</option><option value="noche">Noche</option>
+                        </select>
+                        <select id="racionAlimento" class="w-full p-2 rounded-xl text-xs font-bold text-white border"></select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="number" id="racionCantidad" min="0" step="0.01" placeholder="Cantidad" class="w-full p-2 rounded-xl text-xs">
+                        <select id="racionUnidad" class="w-full p-2 rounded-xl text-xs text-white border"></select>
+                    </div>
+                    <label class="flex items-center gap-2 text-hipo-textMuted"><input type="checkbox" id="racionVoluntad"> A voluntad (sin cantidad)</label>
+                    <input type="text" id="racionNota" placeholder="Nota (opcional, ej: remojado)" class="w-full p-2 rounded-xl text-xs">
+                    <div class="flex gap-2">
+                        <button type="submit" id="btnRacionSave" class="flex-1 bg-hipo-accent text-hipo-bg font-black py-2 rounded-xl text-xs">Agregar</button>
+                        <button type="button" id="btnRacionCancel" class="hidden px-3 bg-hipo-card border border-hipo-border text-hipo-textMuted py-2 rounded-xl text-xs font-bold">Cancelar</button>
+                    </div>
+                    <button type="button" id="btnRacionACatalogo" class="w-full text-[10px] text-hipo-accent font-bold">¿Falta un alimento? Agrégalo al catálogo →</button>
+                </form>
+            </div>
+        </div>
+
+        <div id="catalogoModal" class="fixed inset-0 modal-backdrop hidden z-50 flex items-center justify-center p-3">
+            <div class="bg-hipo-card w-full max-w-md rounded-2xl border border-hipo-border p-4 space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-hipo-border pb-2">
+                    <h3 class="text-sm font-bold text-white">🥕 Catálogo de alimentos</h3>
+                    <button id="btnCloseCatalogo" type="button" class="text-hipo-textMuted text-lg font-bold">&times;</button>
+                </div>
+                <div id="catalogoList" class="space-y-1 text-xs"></div>
+                <form id="catalogoForm" class="bg-hipo-bg p-3 rounded-xl border border-hipo-border space-y-2 text-xs">
+                    <input type="hidden" id="catId">
+                    <span id="catFormTitle" class="font-bold text-hipo-warning text-[11px] block">➕ Nuevo alimento</span>
+                    <input type="text" id="catNombre" placeholder="Nombre (ej: Pellet Equifor Sport)" class="w-full p-2 rounded-xl text-xs">
+                    <div class="grid grid-cols-2 gap-2">
+                        <select id="catTipo" class="w-full p-2 rounded-xl text-xs text-white border"></select>
+                        <select id="catUnidad" class="w-full p-2 rounded-xl text-xs text-white border"></select>
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="submit" id="btnCatSave" class="flex-1 bg-hipo-accent text-hipo-bg font-black py-2 rounded-xl text-xs">Agregar</button>
+                        <button type="button" id="btnCatCancel" class="hidden px-3 bg-hipo-card border border-hipo-border text-hipo-textMuted py-2 rounded-xl text-xs font-bold">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="hojaModal" class="fixed inset-0 modal-backdrop hidden z-50 flex items-center justify-center p-3">
+            <div class="bg-hipo-card w-full max-w-md rounded-2xl border border-hipo-border p-4 space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-hipo-border pb-2">
+                    <h3 class="text-sm font-bold text-white">🍽️ Hoja de alimentación</h3>
+                    <button id="btnCloseHoja" type="button" class="text-hipo-textMuted text-lg font-bold">&times;</button>
+                </div>
+                <div id="hojaSeg" class="grid grid-cols-3 gap-1 bg-hipo-bg p-1 rounded-xl border border-hipo-border text-[11px]">
+                    <button type="button" data-m="manana" class="py-1.5 rounded-lg font-bold">Mañana</button>
+                    <button type="button" data-m="tarde" class="py-1.5 rounded-lg font-bold">Tarde</button>
+                    <button type="button" data-m="noche" class="py-1.5 rounded-lg font-bold">Noche</button>
+                </div>
+                <div id="hojaBody" class="space-y-1.5 text-xs"></div>
+                <div id="hojaTotales" class="hidden bg-hipo-bg p-2.5 rounded-xl border border-hipo-border text-[11px] space-y-1"></div>
+            </div>
+        </div>
+
         <div id="financeDetailModal" class="fixed inset-0 modal-backdrop hidden z-50 flex items-center justify-center p-3">
             <div class="bg-hipo-card w-full max-w-md rounded-2xl border border-hipo-border p-4 space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto">
                 <div class="flex items-start justify-between border-b border-hipo-border pb-2">
@@ -767,7 +843,9 @@
 
                 <div class="bg-hipo-bg p-3 rounded-xl border border-hipo-border space-y-2 text-xs">
                     <span class="text-hipo-purple font-bold uppercase text-[10px] block border-b border-hipo-border/50 pb-1">🌾 Ración Diaria & Observaciones</span>
-                    <div class="space-y-1 text-hipo-textMuted text-[11px]">
+                    <div id="modalDetailRacion" class="hidden space-y-2 text-[11px]"></div>
+                    <button id="btnEditRacionDetail" type="button" class="hidden w-full bg-hipo-bg text-hipo-accent border border-hipo-border py-1.5 rounded-xl text-[11px] font-bold">🍽️ Editar ración</button>
+                    <div id="modalDetailLegacy" class="space-y-1 text-hipo-textMuted text-[11px]">
                         <div class="flex justify-between"><span>Mañana:</span><strong id="modalDetailFeedM" class="text-white">-</strong></div>
                         <div class="flex justify-between"><span>Tarde:</span><strong id="modalDetailFeedT" class="text-white">-</strong></div>
                         <div class="flex justify-between"><span>Noche:</span><strong id="modalDetailFeedN" class="text-white">-</strong></div>
@@ -887,6 +965,8 @@
 
                     <div class="border-t border-hipo-border/60 pt-2">
                         <span class="font-bold text-hipo-purple text-[11px] block mb-1">🌾 Alimentación Diaria</span>
+                        <button id="btnAbrirRacion" type="button" class="hidden w-full mb-1.5 bg-hipo-accent/20 text-hipo-accent border border-hipo-accent/40 py-2 rounded-xl text-[11px] font-bold">🍽️ Armar ración con alimentos</button>
+                        <p class="text-[10px] text-hipo-textMuted mb-1">Texto de ración (referencia):</p>
                         <div class="space-y-1.5">
                             <input type="text" id="hFormRacM" placeholder="Mañana (Ej: 1.5kg Pellet + 1/2 Fardo)" class="w-full p-2 rounded-xl text-xs">
                             <input type="text" id="hFormRacT" placeholder="Tarde (Ej: 1.5kg Pellet)" class="w-full p-2 rounded-xl text-xs">
@@ -936,6 +1016,11 @@
         let campeonatoInscripciones = [];
         let camionViajes = [];
         let cargos = [];            // un registro por cada cobro a un caballo (vacunas, camión, propina...)
+        let alimentos = [];         // catálogo de alimentos del club
+        let raciones = [];          // ración de cada caballo: comida + alimento + cantidad
+        let racionesOk = false;     // true cuando existen las tablas alimentos y raciones (10_alimentacion.sql)
+        let activeRacionHorseId = null;
+        let hojaComida = 'manana';
         let pagosOk = false;        // true cuando cargos tiene las columnas de pago (09_pagos.sql)
         let financeShowAll = false; // el administrador ve también las cuentas al día
         let financeDetailPersona = null;
@@ -1344,14 +1429,16 @@
                     }));
                 }
 
-                const [rCamps, rDet, rChamp, rIns, rViajes, rViajeCab, rCargos] = await Promise.all([
+                const [rCamps, rDet, rChamp, rIns, rViajes, rViajeCab, rCargos, rAlim, rRac] = await Promise.all([
                     db.from('campanas_sanitarias').select('*').order('id', { ascending: false }),
                     db.from('campana_detalles').select('*, caballos(*)'),
                     db.from('campeonatos').select('*').order('fecha_inicio', { ascending: false }),
                     db.from('campeonato_inscripciones').select('*'),
                     db.from('camion_viajes').select('*').order('fecha_viaje', { ascending: false }),
                     db.from('camion_viaje_caballos').select('*'),
-                    db.from('cargos').select('*').order('fecha', { ascending: false }).order('id', { ascending: true })
+                    db.from('cargos').select('*').order('fecha', { ascending: false }).order('id', { ascending: true }),
+                    db.from('alimentos').select('*').order('nombre', { ascending: true }),
+                    db.from('raciones').select('*').order('id', { ascending: true })
                 ]);
                 logError('campañas', rCamps.error || rDet.error);
                 logError('campeonatos', rChamp.error || rIns.error);
@@ -1376,6 +1463,9 @@
                 cargosOk = !rCargos.error;
                 pagosOk = cargosOk && (!rCargos.data || rCargos.data.length === 0 || ('pagado' in rCargos.data[0]));
                 cargos = rCargos.data || [];
+                racionesOk = !rAlim.error && !rRac.error;
+                alimentos = racionesOk ? (rAlim.data || []) : [];
+                raciones = racionesOk ? (rRac.data || []) : [];
 
                 await ensureAllActiveHorsesInActiveCampaigns();
 
@@ -1744,6 +1834,7 @@
             dom.vPropina.addEventListener('input', updateViajeCostHint);
             dom.vCaballosChecklist.addEventListener('change', updateViajeCostHint);
             dom.btnCargarPension.addEventListener('click', () => window.cargarPensionMes());
+            initAlimentacion();
             dom.btnFinanceAlDia.addEventListener('click', () => { financeShowAll = !financeShowAll; renderFinance(); });
             dom.btnRegistrarPago.addEventListener('click', registrarPago);
             dom.btnPayAll.addEventListener('click', payToggleAll);
@@ -1786,7 +1877,7 @@
                 isAuthorizedTeacher = false;
                 // Al salir se borran los datos cargados en memoria
                 personas = []; horses = []; campaigns = []; campaignDetailsMap = {};
-                campeonatos = []; campeonatoInscripciones = []; camionViajes = []; camionViajeCaballos = []; cargos = []; cargosOk = false;
+                campeonatos = []; campeonatoInscripciones = []; camionViajes = []; camionViajeCaballos = []; cargos = []; cargosOk = false; alimentos = []; raciones = []; racionesOk = false;
                 populateLoginRoleDropdown();
             });
 
@@ -2888,7 +2979,321 @@
             });
         }
 
+
+        // ------------------------------------------------------------ ALIMENTACIÓN
+        const COMIDAS = [{ k: 'manana', label: 'Mañana' }, { k: 'tarde', label: 'Tarde' }, { k: 'noche', label: 'Noche' }];
+        const ALIM_TIPOS = {
+            pasto:   { label: 'Pasto',    cls: 'bg-hipo-success/20 text-hipo-success' },
+            afrecho: { label: 'Afrecho',  cls: 'bg-hipo-warning/20 text-hipo-warning' },
+            pellet:  { label: 'Pellet',   cls: 'bg-hipo-accent/20 text-hipo-accent' },
+            liquido: { label: 'Líquido',  cls: 'bg-hipo-purple/20 text-hipo-purple' },
+            polvo:   { label: 'Polvo',    cls: 'bg-hipo-danger/20 text-hipo-danger' },
+            otro:    { label: 'Otro',     cls: 'bg-hipo-border text-slate-300' }
+        };
+        const ALIM_UNIDADES = ['kg', 'g', 'l', 'ml', 'medida', 'fardo', 'porción'];
+
+        function alimById(id) { return alimentos.find(a => a.id == id); }
+        function alimChip(a) {
+            const t = ALIM_TIPOS[a ? a.tipo : 'otro'] || ALIM_TIPOS.otro;
+            return `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${t.cls}">${t.label}</span>`;
+        }
+        function racionItemsOf(horseId, comida) { return raciones.filter(r => r.caballo_id == horseId && r.comida === comida); }
+        function hasRacion(horseId) { return raciones.some(r => r.caballo_id == horseId); }
+        function fmtQty(r) {
+            if (r.a_voluntad) return 'a voluntad';
+            return `${String(Math.round(Number(r.cantidad) * 100) / 100).replace('.', ',')} ${r.unidad || ''}`.trim();
+        }
+        function racionLineText(r) {
+            const a = alimById(r.alimento_id);
+            return `${a ? a.nombre : '(alimento eliminado)'} ${fmtQty(r)}`;
+        }
+        function racionCardHtml(h) {
+            return COMIDAS.map(c => {
+                const txt = racionItemsOf(h.id, c.k).map(racionLineText).join(' · ');
+                return `<div class="flex justify-between gap-2 text-hipo-textMuted"><span>${c.label}</span><strong class="text-slate-200 text-right">${esc(txt || '—')}</strong></div>`;
+            }).join('');
+        }
+        function racionDetailHtml(horseId) {
+            return COMIDAS.map(c => {
+                const items = racionItemsOf(horseId, c.k);
+                const rows = items.length ? items.map(r => {
+                    const a = alimById(r.alimento_id);
+                    return `<div class="flex justify-between gap-2 text-hipo-textMuted pl-2"><span>${alimChip(a)} ${esc(a ? a.nombre : '(alimento eliminado)')}${r.nota ? ` <span class="italic">· ${esc(r.nota)}</span>` : ''}</span><strong class="text-slate-200 shrink-0">${esc(fmtQty(r))}</strong></div>`;
+                }).join('') : '<div class="text-hipo-textMuted pl-2">—</div>';
+                return `<div class="space-y-0.5"><div class="text-white font-bold">${c.label}</div>${rows}</div>`;
+            }).join('');
+        }
+
+        function alimOptionsHtml(selected) {
+            return alimentos.map(a => `<option value="${a.id}" ${a.id == selected ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('');
+        }
+        function unidadOptionsHtml(selected) {
+            return ALIM_UNIDADES.map(u => `<option value="${u}" ${u === selected ? 'selected' : ''}>${u}</option>`).join('');
+        }
+
+        // ---- Ración de un caballo (administrador)
+        function resetRacionForm() {
+            const $ = id => document.getElementById(id);
+            $('racionItemId').value = '';
+            $('racionCantidad').value = '';
+            $('racionVoluntad').checked = false;
+            $('racionNota').value = '';
+            $('racionFormTitle').textContent = '➕ Agregar alimento';
+            $('btnRacionSave').textContent = 'Agregar';
+            $('btnRacionCancel').classList.add('hidden');
+            $('racionAlimento').innerHTML = alimOptionsHtml();
+            const a = alimentos[0];
+            $('racionUnidad').innerHTML = unidadOptionsHtml(a ? a.unidad : 'kg');
+        }
+
+        function renderRacionModal() {
+            const $ = id => document.getElementById(id);
+            const h = horses.find(x => x.id == activeRacionHorseId);
+            if (!h) return;
+            $('racionTitle').textContent = `🍽️ Ración de ${h.name}`;
+            const legacy = [['Mañana', h.feedM], ['Tarde', h.feedT], ['Noche', h.feedN]].filter(x => x[1]);
+            $('racionLegacy').classList.toggle('hidden', legacy.length === 0);
+            $('racionLegacy').innerHTML = legacy.length ? '<b class="text-hipo-warning">Texto anterior (referencia):</b> ' + legacy.map(x => `${x[0]}: ${esc(x[1])}`).join(' · ') : '';
+            $('racionBody').innerHTML = COMIDAS.map(c => {
+                const items = racionItemsOf(h.id, c.k);
+                const rows = items.length ? items.map(r => {
+                    const a = alimById(r.alimento_id);
+                    return `<div class="flex items-center justify-between gap-2 py-1 border-t border-hipo-border/40 first:border-t-0">
+                        <span class="text-hipo-textMuted">${alimChip(a)} <span class="text-white">${esc(a ? a.nombre : '(alimento eliminado)')}</span>${r.nota ? ` <span class="italic">· ${esc(r.nota)}</span>` : ''}</span>
+                        <span class="shrink-0 flex items-center gap-2"><strong class="text-slate-200">${esc(fmtQty(r))}</strong>
+                            <button type="button" onclick="editRacionItem(${r.id})" class="text-hipo-accent" aria-label="Editar">✏️</button>
+                            <button type="button" onclick="deleteRacionItem(${r.id})" class="text-hipo-danger" aria-label="Quitar">🗑</button></span>
+                    </div>`;
+                }).join('') : '<div class="text-[11px] text-hipo-textMuted italic py-1">Sin alimentos.</div>';
+                return `<div class="bg-hipo-bg p-2.5 rounded-xl border border-hipo-border"><div class="font-bold text-white text-[11px] mb-0.5">${c.label}</div>${rows}</div>`;
+            }).join('');
+            if (alimentos.length === 0) {
+                $('racionBody').innerHTML += '<div class="text-[11px] text-hipo-warning">Primero agrega alimentos al catálogo (botón de abajo).</div>';
+            }
+        }
+
+        window.openRacionModal = function(horseId) {
+            if (currentRole !== 'admin' || !racionesOk) return;
+            activeRacionHorseId = Number(horseId);
+            resetRacionForm();
+            renderRacionModal();
+            document.getElementById('racionModal').classList.remove('hidden');
+        };
+
+        window.editRacionItem = function(id) {
+            const r = raciones.find(x => x.id == id);
+            if (!r) return;
+            const $ = id2 => document.getElementById(id2);
+            $('racionItemId').value = r.id;
+            $('racionComida').value = r.comida;
+            $('racionAlimento').innerHTML = alimOptionsHtml(r.alimento_id);
+            $('racionUnidad').innerHTML = unidadOptionsHtml(r.unidad);
+            $('racionCantidad').value = r.a_voluntad ? '' : r.cantidad;
+            $('racionVoluntad').checked = !!r.a_voluntad;
+            $('racionNota').value = r.nota || '';
+            $('racionFormTitle').textContent = '✏️ Editar alimento';
+            $('btnRacionSave').textContent = 'Guardar cambios';
+            $('btnRacionCancel').classList.remove('hidden');
+        };
+
+        window.deleteRacionItem = async function(id) {
+            const r = raciones.find(x => x.id == id);
+            if (!r || currentRole !== 'admin') return;
+            if (!confirm(`¿Quitar "${racionLineText(r)}" de la comida de la ${COMIDAS.find(c => c.k === r.comida).label.toLowerCase()}?`)) return;
+            const res = await db.from('raciones').delete().eq('id', id);
+            if (res.error) { alert("Error: " + res.error.message); return; }
+            await fetchCloudData();
+            renderRacionModal();
+        };
+
+        async function saveRacionItem(e) {
+            e.preventDefault();
+            if (currentRole !== 'admin' || !racionesOk || activeRacionHorseId == null) return;
+            const $ = id => document.getElementById(id);
+            const alimId = Number($('racionAlimento').value);
+            if (!alimId) { alert("Elige un alimento. Si no está en la lista, agrégalo al catálogo."); return; }
+            const vol = $('racionVoluntad').checked;
+            const cant = parseFloat($('racionCantidad').value);
+            if (!vol && !(cant > 0)) { alert('Indica la cantidad o marca "A voluntad".'); return; }
+            const payload = {
+                caballo_id: activeRacionHorseId,
+                comida: $('racionComida').value,
+                alimento_id: alimId,
+                cantidad: vol ? null : cant,
+                unidad: $('racionUnidad').value,
+                a_voluntad: vol,
+                nota: $('racionNota').value.trim() || null
+            };
+            const itemId = $('racionItemId').value;
+            $('btnRacionSave').disabled = true;
+            const res = itemId ? await db.from('raciones').update(payload).eq('id', itemId) : await db.from('raciones').insert([payload]);
+            $('btnRacionSave').disabled = false;
+            if (res.error) { alert("Error: " + res.error.message); return; }
+            const comidaActual = payload.comida;
+            await fetchCloudData();
+            resetRacionForm();
+            $('racionComida').value = comidaActual;
+            renderRacionModal();
+        }
+
+        // ---- Catálogo de alimentos (administrador)
+        function resetCatalogoForm() {
+            const $ = id => document.getElementById(id);
+            $('catId').value = '';
+            $('catNombre').value = '';
+            $('catTipo').innerHTML = Object.keys(ALIM_TIPOS).map(k => `<option value="${k}">${ALIM_TIPOS[k].label}</option>`).join('');
+            $('catUnidad').innerHTML = unidadOptionsHtml('kg');
+            $('catFormTitle').textContent = '➕ Nuevo alimento';
+            $('btnCatSave').textContent = 'Agregar';
+            $('btnCatCancel').classList.add('hidden');
+        }
+
+        function renderCatalogo() {
+            const list = document.getElementById('catalogoList');
+            list.innerHTML = alimentos.length === 0
+                ? '<div class="text-hipo-textMuted text-center py-3">Aún no hay alimentos. Agrega el primero abajo.</div>'
+                : alimentos.map(a => {
+                    const usos = raciones.filter(r => r.alimento_id == a.id).length;
+                    return `<div class="flex items-center justify-between gap-2 bg-hipo-bg p-2 rounded-xl border border-hipo-border">
+                        <span>${alimChip(a)} <span class="text-white font-bold">${esc(a.nombre)}</span> <span class="text-hipo-textMuted text-[10px]">· ${esc(a.unidad)}${usos ? ` · en ${usos} ración(es)` : ''}</span></span>
+                        <span class="shrink-0 flex items-center gap-2">
+                            <button type="button" onclick="editAlimento(${a.id})" class="text-hipo-accent" aria-label="Editar">✏️</button>
+                            <button type="button" onclick="deleteAlimento(${a.id})" class="text-hipo-danger" aria-label="Eliminar">🗑</button></span>
+                    </div>`;
+                }).join('');
+        }
+
+        window.openCatalogo = function() {
+            if (currentRole !== 'admin' || !racionesOk) return;
+            resetCatalogoForm();
+            renderCatalogo();
+            document.getElementById('catalogoModal').classList.remove('hidden');
+        };
+
+        window.editAlimento = function(id) {
+            const a = alimById(id);
+            if (!a) return;
+            const $ = id2 => document.getElementById(id2);
+            $('catId').value = a.id;
+            $('catNombre').value = a.nombre;
+            $('catTipo').value = a.tipo;
+            $('catUnidad').value = a.unidad;
+            $('catFormTitle').textContent = '✏️ Editar alimento';
+            $('btnCatSave').textContent = 'Guardar cambios';
+            $('btnCatCancel').classList.remove('hidden');
+        };
+
+        window.deleteAlimento = async function(id) {
+            const a = alimById(id);
+            if (!a || currentRole !== 'admin') return;
+            const usos = raciones.filter(r => r.alimento_id == id).length;
+            const msg = usos
+                ? `"${a.nombre}" está en ${usos} ración(es) de caballos. Si lo eliminas, se quita de todas ellas. ¿Eliminar?`
+                : `¿Eliminar "${a.nombre}" del catálogo?`;
+            if (!confirm(msg)) return;
+            const res = await db.from('alimentos').delete().eq('id', id);
+            if (res.error) { alert("Error: " + res.error.message); return; }
+            await fetchCloudData();
+            renderCatalogo();
+            if (activeRacionHorseId != null && !document.getElementById('racionModal').classList.contains('hidden')) { resetRacionForm(); renderRacionModal(); }
+        };
+
+        async function saveAlimento(e) {
+            e.preventDefault();
+            if (currentRole !== 'admin' || !racionesOk) return;
+            const $ = id => document.getElementById(id);
+            const nombre = $('catNombre').value.trim();
+            if (!nombre) { alert("Escribe el nombre del alimento."); return; }
+            const payload = { nombre: nombre, tipo: $('catTipo').value, unidad: $('catUnidad').value };
+            const id = $('catId').value;
+            $('btnCatSave').disabled = true;
+            const res = id ? await db.from('alimentos').update(payload).eq('id', id) : await db.from('alimentos').insert([payload]);
+            $('btnCatSave').disabled = false;
+            if (res.error) {
+                alert(res.error.code === '23505' ? "Ya existe un alimento con ese nombre." : "Error: " + res.error.message);
+                return;
+            }
+            await fetchCloudData();
+            resetCatalogoForm();
+            renderCatalogo();
+            if (!document.getElementById('racionModal').classList.contains('hidden')) { resetRacionForm(); renderRacionModal(); }
+        }
+
+        // ---- Hoja de alimentación (todos; cada uno ve lo suyo)
+        window.openHojaAlim = function() {
+            if (!racionesOk) return;
+            renderHoja();
+            document.getElementById('hojaModal').classList.remove('hidden');
+        };
+
+        function renderHoja() {
+            const $ = id => document.getElementById(id);
+            $('hojaSeg').querySelectorAll('button').forEach(b => {
+                const on = b.dataset.m === hojaComida;
+                b.className = 'py-1.5 rounded-lg font-bold ' + (on ? 'bg-hipo-accent text-hipo-bg' : 'bg-hipo-bg text-hipo-textMuted');
+            });
+            const ownOnly = currentRole === 'client' && currentPersonaUser && !isOrdenanzaStaff();
+            const list = horses.filter(h => h.active && (!ownOnly || h.ownerPersonaId == currentPersonaUser.id)).sort((a, b) => a.name.localeCompare(b.name));
+            $('hojaBody').innerHTML = list.length === 0
+                ? '<div class="text-hipo-textMuted text-center py-4">No hay caballos para mostrar.</div>'
+                : list.map(h => {
+                    const items = racionItemsOf(h.id, hojaComida);
+                    const rows = items.length ? items.map(r => {
+                        const a = alimById(r.alimento_id);
+                        return `<div class="flex justify-between gap-2 text-hipo-textMuted pl-2"><span>${esc(a ? a.nombre : '(alimento eliminado)')}${r.nota ? ` <span class="italic">· ${esc(r.nota)}</span>` : ''}</span><strong class="text-slate-200 shrink-0">${esc(fmtQty(r))}</strong></div>`;
+                    }).join('') : '<div class="text-hipo-textMuted pl-2">—</div>';
+                    return `<div class="bg-hipo-bg p-2.5 rounded-xl border border-hipo-border space-y-0.5"><div class="text-white font-bold">${esc(h.name)} <span class="text-[10px] text-hipo-textMuted font-normal">${esc(h.box)}</span></div>${rows}</div>`;
+                }).join('');
+
+            // Totales para preparar: solo quien ve todos los caballos
+            const showTot = currentRole === 'admin' || isOrdenanzaStaff();
+            $('hojaTotales').classList.toggle('hidden', !showTot);
+            if (showTot) {
+                const sumar = (comidas) => {
+                    const t = {}; let volun = false;
+                    list.forEach(h => raciones.filter(r => r.caballo_id == h.id && comidas.includes(r.comida)).forEach(r => {
+                        if (r.a_voluntad) { volun = true; return; }
+                        const k = r.alimento_id + '|' + r.unidad;
+                        t[k] = (t[k] || 0) + Number(r.cantidad);
+                    }));
+                    const lines = Object.keys(t).map(k => { const [id, u] = k.split('|'); const a = alimById(id); return { n: a ? a.nombre : '(eliminado)', q: String(Math.round(t[k] * 100) / 100).replace('.', ',') + ' ' + u }; })
+                        .sort((x, y) => x.n.localeCompare(y.n));
+                    return { lines, volun };
+                };
+                const bloque = (titulo, r) => `<div><div class="font-bold text-hipo-warning">${titulo}</div>${r.lines.length ? r.lines.map(l => `<div class="flex justify-between text-hipo-textMuted"><span>${esc(l.n)}</span><strong class="text-slate-200">${esc(l.q)}</strong></div>`).join('') : '<div class="text-hipo-textMuted">—</div>'}</div>`;
+                const comidaLabel = COMIDAS.find(c => c.k === hojaComida).label;
+                const dia = sumar(COMIDAS.map(c => c.k));
+                $('hojaTotales').innerHTML = bloque('Total a preparar · ' + comidaLabel, sumar([hojaComida])) + '<div class="border-t border-hipo-border/50"></div>' + bloque('Total del día', dia)
+                    + (dia.volun ? '<div class="text-[10px] text-hipo-textMuted">No incluye lo que está "a voluntad".</div>' : '');
+            }
+        }
+
+        function initAlimentacion() {
+            const $ = id => document.getElementById(id);
+            $('btnHojaAlim').addEventListener('click', () => window.openHojaAlim());
+            $('btnCatalogoAlim').addEventListener('click', () => window.openCatalogo());
+            $('btnCloseHoja').addEventListener('click', () => $('hojaModal').classList.add('hidden'));
+            $('hojaModal').addEventListener('click', (e) => { if (e.target === $('hojaModal')) $('hojaModal').classList.add('hidden'); });
+            $('hojaSeg').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { hojaComida = b.dataset.m; renderHoja(); }));
+            $('btnCloseRacion').addEventListener('click', () => $('racionModal').classList.add('hidden'));
+            $('racionModal').addEventListener('click', (e) => { if (e.target === $('racionModal')) $('racionModal').classList.add('hidden'); });
+            $('racionForm').addEventListener('submit', saveRacionItem);
+            $('btnRacionCancel').addEventListener('click', () => { resetRacionForm(); });
+            $('racionAlimento').addEventListener('change', () => { const a = alimById($('racionAlimento').value); if (a) $('racionUnidad').value = a.unidad; });
+            $('racionVoluntad').addEventListener('change', () => { if ($('racionVoluntad').checked) $('racionCantidad').value = ''; });
+            $('btnRacionACatalogo').addEventListener('click', () => window.openCatalogo());
+            $('btnCloseCatalogo').addEventListener('click', () => $('catalogoModal').classList.add('hidden'));
+            $('catalogoModal').addEventListener('click', (e) => { if (e.target === $('catalogoModal')) $('catalogoModal').classList.add('hidden'); });
+            $('catalogoForm').addEventListener('submit', saveAlimento);
+            $('btnCatCancel').addEventListener('click', resetCatalogoForm);
+            $('btnAbrirRacion').addEventListener('click', () => { const id = dom.hFormId.value; if (!id) { alert("Guarda primero el caballo para armar su ración."); return; } window.openRacionModal(id); });
+            $('btnEditRacionDetail').addEventListener('click', () => { if (activeHorseId != null) window.openRacionModal(activeHorseId); });
+        }
+
+
         function renderHorses() {
+            document.getElementById('alimBar').classList.toggle('hidden', !racionesOk);
+            document.getElementById('btnCatalogoAlim').classList.toggle('hidden', !(racionesOk && currentRole === 'admin'));
             const list = getVisibleHorses();
             dom.horsesGrid.innerHTML = '';
 
@@ -2920,9 +3325,10 @@
 
                     <div class="bg-hipo-bg rounded-xl border border-hipo-border/60 p-2 text-[11px] space-y-0.5">
                         <div class="text-[10px] text-hipo-warning font-bold">🌾 Ración diaria</div>
+                        ${racionesOk && hasRacion(h.id) ? racionCardHtml(h) : `
                         <div class="flex justify-between gap-2 text-hipo-textMuted"><span>Mañana</span><strong class="text-slate-200 text-right">${esc(h.feedM || '—')}</strong></div>
                         <div class="flex justify-between gap-2 text-hipo-textMuted"><span>Tarde</span><strong class="text-slate-200 text-right">${esc(h.feedT || '—')}</strong></div>
-                        <div class="flex justify-between gap-2 text-hipo-textMuted"><span>Noche</span><strong class="text-slate-200 text-right">${esc(h.feedN || '—')}</strong></div>
+                        <div class="flex justify-between gap-2 text-hipo-textMuted"><span>Noche</span><strong class="text-slate-200 text-right">${esc(h.feedN || '—')}</strong></div>`}
                     </div>
 
                     <button class="w-full bg-hipo-bg hover:bg-hipo-cardLight text-hipo-accent border border-hipo-border p-2 rounded-xl text-xs font-bold transition-colors">
@@ -3280,6 +3686,7 @@
             populatePropietariosDropdown();
             populateHerrerosDropdown();
             dom.blockPension.classList.toggle('hidden', !pensionOk);
+            document.getElementById('btnAbrirRacion').classList.toggle('hidden', !racionesOk);
 
             if (id) {
                 const h = horses.find(item => item.id === id);
@@ -3339,9 +3746,14 @@
             dom.modalDetailUltDientes.textContent = h.proxDientes || 'Sin registro';
             dom.modalDetailProxTeeth.textContent = calculateNextTeethDate(h.proxDientes);
 
-            dom.modalDetailFeedM.textContent = h.feedM || '1.5kg Pellet + 1/2 Fardo';
-            dom.modalDetailFeedT.textContent = h.feedT || '1.5kg Pellet';
-            dom.modalDetailFeedN.textContent = h.feedN || '1/2 Fardo Pasto Miel';
+            dom.modalDetailFeedM.textContent = h.feedM || '—';
+            dom.modalDetailFeedT.textContent = h.feedT || '—';
+            dom.modalDetailFeedN.textContent = h.feedN || '—';
+            const racionEstr = racionesOk && hasRacion(h.id);
+            document.getElementById('modalDetailRacion').classList.toggle('hidden', !racionEstr);
+            document.getElementById('modalDetailRacion').innerHTML = racionEstr ? racionDetailHtml(h.id) : '';
+            document.getElementById('modalDetailLegacy').classList.toggle('hidden', racionEstr);
+            document.getElementById('btnEditRacionDetail').classList.toggle('hidden', !(racionesOk && currentRole === 'admin'));
             dom.modalDetailNotes.textContent = h.notes || 'Sin observaciones registradas.';
 
             dom.modalDetailBitacoraList.innerHTML = '<div class="text-hipo-textMuted text-[10px]">Cargando bitácora...</div>';
