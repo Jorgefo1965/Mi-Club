@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Lo Arcaya Pro v9.9.1 - Club Ecuestre</title>
+    <title>Lo Arcaya Pro v9.9.2 - Club Ecuestre</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
@@ -79,7 +79,7 @@
                         <h1 class="text-base font-black text-white tracking-tight leading-none">Lo Arcaya</h1>
                         <span id="cloudStatus" class="w-2 h-2 rounded-full bg-hipo-success inline-block shadow-[0_0_8px_#10b981]"></span>
                     </div>
-                    <span class="text-[10px] text-hipo-textMuted font-medium">Club Ecuestre • v9.9.1 Pro</span>
+                    <span class="text-[10px] text-hipo-textMuted font-medium">Club Ecuestre • v9.9.2 Pro</span>
                 </div>
             </div>
 
@@ -447,6 +447,7 @@
                         </select>
                         <select id="racionAlimento" class="w-full p-2 rounded-xl text-xs font-bold text-white border"></select>
                     </div>
+                    <button type="button" id="btnRacionACatalogo" class="w-full bg-hipo-accent/20 text-hipo-accent border border-hipo-accent/40 py-1.5 rounded-xl text-[11px] font-bold">➕ ¿Falta un alimento? Créalo aquí</button>
                     <div class="grid grid-cols-2 gap-2">
                         <input type="number" id="racionCantidad" min="0" step="0.01" placeholder="Cantidad" class="w-full p-2 rounded-xl text-xs">
                         <select id="racionUnidad" class="w-full p-2 rounded-xl text-xs text-white border"></select>
@@ -457,7 +458,6 @@
                         <button type="submit" id="btnRacionSave" class="flex-1 bg-hipo-accent text-hipo-bg font-black py-2 rounded-xl text-xs">Agregar</button>
                         <button type="button" id="btnRacionCancel" class="hidden px-3 bg-hipo-card border border-hipo-border text-hipo-textMuted py-2 rounded-xl text-xs font-bold">Cancelar</button>
                     </div>
-                    <button type="button" id="btnRacionACatalogo" class="w-full text-[10px] text-hipo-accent font-bold">¿Falta un alimento? Agrégalo al catálogo →</button>
                 </form>
             </div>
         </div>
@@ -1022,6 +1022,7 @@
         let racionesOk = false;     // true cuando existen las tablas alimentos y raciones (10_alimentacion.sql)
         let activeRacionHorseId = null;
         let hojaComida = 'manana';
+        let catDesdeRacion = false;   // el catálogo se abrió desde la ración: al crear un alimento se vuelve a ella con el alimento elegido
         let pagosOk = false;        // true cuando cargos tiene las columnas de pago (09_pagos.sql)
         let financeShowAll = false; // el administrador ve también las cuentas al día
         let financeDetailPersona = null;
@@ -3240,9 +3241,21 @@
                 return;
             }
             await fetchCloudData();
+            const nuevo = id ? null : alimentos.find(a => a.nombre.toLowerCase() === nombre.toLowerCase() && String(a.marca || '').toLowerCase() === marca.toLowerCase());
             resetCatalogoForm();
             renderCatalogo();
-            if (!document.getElementById('racionModal').classList.contains('hidden')) { resetRacionForm(); renderRacionModal(); }
+            if (!document.getElementById('racionModal').classList.contains('hidden')) {
+                // se conserva lo que se estaba escribiendo en la ración y se elige el alimento recién creado
+                const prev = $('racionAlimento').value;
+                $('racionAlimento').innerHTML = alimOptionsHtml(prev);
+                if (nuevo && catDesdeRacion) {
+                    $('racionAlimento').value = nuevo.id;
+                    $('racionUnidad').innerHTML = unidadOptionsHtml(defaultUnidad(nuevo), nuevo.tipo);
+                    $('catalogoModal').classList.add('hidden');
+                }
+                renderRacionModal();
+            }
+            catDesdeRacion = false;
         }
 
         // ---- Hoja de alimentación (todos; cada uno ve lo suyo)
@@ -3297,7 +3310,7 @@
         function initAlimentacion() {
             const $ = id => document.getElementById(id);
             $('btnHojaAlim').addEventListener('click', () => window.openHojaAlim());
-            $('btnCatalogoAlim').addEventListener('click', () => window.openCatalogo());
+            $('btnCatalogoAlim').addEventListener('click', () => { catDesdeRacion = false; window.openCatalogo(); });
             $('btnCloseHoja').addEventListener('click', () => $('hojaModal').classList.add('hidden'));
             $('hojaModal').addEventListener('click', (e) => { if (e.target === $('hojaModal')) $('hojaModal').classList.add('hidden'); });
             $('hojaSeg').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { hojaComida = b.dataset.m; renderHoja(); }));
@@ -3307,8 +3320,8 @@
             $('btnRacionCancel').addEventListener('click', () => { resetRacionForm(); });
             $('racionAlimento').addEventListener('change', () => { const a = alimById($('racionAlimento').value); if (a) $('racionUnidad').innerHTML = unidadOptionsHtml(defaultUnidad(a), a.tipo); });
             $('racionVoluntad').addEventListener('change', () => { if ($('racionVoluntad').checked) $('racionCantidad').value = ''; });
-            $('btnRacionACatalogo').addEventListener('click', () => window.openCatalogo());
-            $('btnCloseCatalogo').addEventListener('click', () => $('catalogoModal').classList.add('hidden'));
+            $('btnRacionACatalogo').addEventListener('click', () => { catDesdeRacion = true; window.openCatalogo(); });
+            $('btnCloseCatalogo').addEventListener('click', () => { catDesdeRacion = false; $('catalogoModal').classList.add('hidden'); });
             $('catalogoModal').addEventListener('click', (e) => { if (e.target === $('catalogoModal')) $('catalogoModal').classList.add('hidden'); });
             $('catalogoForm').addEventListener('submit', saveAlimento);
             $('catTipo').addEventListener('change', () => refreshCatalogoTipo());
