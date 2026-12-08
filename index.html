@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Lo Arcaya Pro v9.8.0 - Club Ecuestre</title>
+    <title>Lo Arcaya Pro v9.9.0 - Club Ecuestre</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
@@ -79,7 +79,7 @@
                         <h1 class="text-base font-black text-white tracking-tight leading-none">Lo Arcaya</h1>
                         <span id="cloudStatus" class="w-2 h-2 rounded-full bg-hipo-success inline-block shadow-[0_0_8px_#10b981]"></span>
                     </div>
-                    <span class="text-[10px] text-hipo-textMuted font-medium">Club Ecuestre • v9.8.0 Pro</span>
+                    <span class="text-[10px] text-hipo-textMuted font-medium">Club Ecuestre • v9.9.0 Pro</span>
                 </div>
             </div>
 
@@ -472,7 +472,8 @@
                 <form id="catalogoForm" class="bg-hipo-bg p-3 rounded-xl border border-hipo-border space-y-2 text-xs">
                     <input type="hidden" id="catId">
                     <span id="catFormTitle" class="font-bold text-hipo-warning text-[11px] block">➕ Nuevo alimento</span>
-                    <input type="text" id="catNombre" placeholder="Nombre (ej: Pellet Equifor Sport)" class="w-full p-2 rounded-xl text-xs">
+                    <input type="text" id="catNombre" placeholder="Nombre (ej: Performance Plus)" class="w-full p-2 rounded-xl text-xs">
+                    <input type="text" id="catMarca" placeholder="Marca" class="w-full p-2 rounded-xl text-xs">
                     <div class="grid grid-cols-2 gap-2">
                         <select id="catTipo" class="w-full p-2 rounded-xl text-xs text-white border"></select>
                         <select id="catUnidad" class="w-full p-2 rounded-xl text-xs text-white border"></select>
@@ -2983,18 +2984,27 @@
         // ------------------------------------------------------------ ALIMENTACIÓN
         const COMIDAS = [{ k: 'manana', label: 'Mañana' }, { k: 'tarde', label: 'Tarde' }, { k: 'noche', label: 'Noche' }];
         const ALIM_TIPOS = {
-            pasto:   { label: 'Pasto',    cls: 'bg-hipo-success/20 text-hipo-success' },
-            afrecho: { label: 'Afrecho',  cls: 'bg-hipo-warning/20 text-hipo-warning' },
-            pellet:  { label: 'Pellet',   cls: 'bg-hipo-accent/20 text-hipo-accent' },
-            liquido: { label: 'Líquido',  cls: 'bg-hipo-purple/20 text-hipo-purple' },
-            polvo:   { label: 'Polvo',    cls: 'bg-hipo-danger/20 text-hipo-danger' },
-            otro:    { label: 'Otro',     cls: 'bg-hipo-border text-slate-300' }
+            pasto:              { label: 'Pasto',         full: 'Pasto',               cls: 'bg-hipo-success/20 text-hipo-success', unidades: ['kg', 'galleta'], marca: false },
+            afrecho:            { label: 'Afrecho',       full: 'Afrecho',             cls: 'bg-hipo-warning/20 text-hipo-warning', unidades: ['kg'], marca: false },
+            pellet:             { label: 'Pellet',        full: 'Pellet',              cls: 'bg-hipo-accent/20 text-hipo-accent',   unidades: ['kg'], marca: true },
+            suplemento_liquido: { label: 'Sup. líquido',  full: 'Suplemento líquido',  cls: 'bg-hipo-purple/20 text-hipo-purple',   unidades: ['medida', 'ml'], marca: true },
+            suplemento_polvo:   { label: 'Sup. en polvo', full: 'Suplemento en polvo', cls: 'bg-hipo-danger/20 text-hipo-danger',   unidades: ['medida', 'g'], marca: true },
+            otro:               { label: 'Otro',          full: 'Otro',                cls: 'bg-hipo-border text-slate-300',        unidades: ['kg', 'g', 'l', 'ml', 'medida', 'galleta', 'porción'], marca: false }
         };
-        const ALIM_UNIDADES = ['kg', 'g', 'l', 'ml', 'medida', 'fardo', 'porción'];
+        const ALIM_TIPO_ALIAS = { liquido: 'suplemento_liquido', polvo: 'suplemento_polvo' };
+        function tipoInfo(t) { return ALIM_TIPOS[ALIM_TIPO_ALIAS[t] || t] || ALIM_TIPOS.otro; }
+        function alimLabel(a) {
+            if (!a) return '(alimento eliminado)';
+            return a.marca ? `${a.nombre} (${a.marca})` : a.nombre;
+        }
+        function defaultUnidad(a) {
+            const l = tipoInfo(a ? a.tipo : 'otro').unidades;
+            return a && l.includes(a.unidad) ? a.unidad : l[0];
+        }
 
         function alimById(id) { return alimentos.find(a => a.id == id); }
         function alimChip(a) {
-            const t = ALIM_TIPOS[a ? a.tipo : 'otro'] || ALIM_TIPOS.otro;
+            const t = tipoInfo(a ? a.tipo : 'otro');
             return `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${t.cls}">${t.label}</span>`;
         }
         function racionItemsOf(horseId, comida) { return raciones.filter(r => r.caballo_id == horseId && r.comida === comida); }
@@ -3005,7 +3015,7 @@
         }
         function racionLineText(r) {
             const a = alimById(r.alimento_id);
-            return `${a ? a.nombre : '(alimento eliminado)'} ${fmtQty(r)}`;
+            return `${alimLabel(a)} ${fmtQty(r)}`;
         }
         function racionCardHtml(h) {
             return COMIDAS.map(c => {
@@ -3018,17 +3028,19 @@
                 const items = racionItemsOf(horseId, c.k);
                 const rows = items.length ? items.map(r => {
                     const a = alimById(r.alimento_id);
-                    return `<div class="flex justify-between gap-2 text-hipo-textMuted pl-2"><span>${alimChip(a)} ${esc(a ? a.nombre : '(alimento eliminado)')}${r.nota ? ` <span class="italic">· ${esc(r.nota)}</span>` : ''}</span><strong class="text-slate-200 shrink-0">${esc(fmtQty(r))}</strong></div>`;
+                    return `<div class="flex justify-between gap-2 text-hipo-textMuted pl-2"><span>${alimChip(a)} ${esc(alimLabel(a))}${r.nota ? ` <span class="italic">· ${esc(r.nota)}</span>` : ''}</span><strong class="text-slate-200 shrink-0">${esc(fmtQty(r))}</strong></div>`;
                 }).join('') : '<div class="text-hipo-textMuted pl-2">—</div>';
                 return `<div class="space-y-0.5"><div class="text-white font-bold">${c.label}</div>${rows}</div>`;
             }).join('');
         }
 
         function alimOptionsHtml(selected) {
-            return alimentos.map(a => `<option value="${a.id}" ${a.id == selected ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('');
+            return alimentos.map(a => `<option value="${a.id}" ${a.id == selected ? 'selected' : ''}>${esc(alimLabel(a))}</option>`).join('');
         }
-        function unidadOptionsHtml(selected) {
-            return ALIM_UNIDADES.map(u => `<option value="${u}" ${u === selected ? 'selected' : ''}>${u}</option>`).join('');
+        function unidadOptionsHtml(selected, tipo) {
+            let list = tipoInfo(tipo || 'otro').unidades;
+            if (selected && !list.includes(selected)) list = list.concat([selected]);   // unidad antigua: se conserva para poder editarla
+            return list.map(u => `<option value="${u}" ${u === selected ? 'selected' : ''}>${u}</option>`).join('');
         }
 
         // ---- Ración de un caballo (administrador)
@@ -3043,7 +3055,7 @@
             $('btnRacionCancel').classList.add('hidden');
             $('racionAlimento').innerHTML = alimOptionsHtml();
             const a = alimentos[0];
-            $('racionUnidad').innerHTML = unidadOptionsHtml(a ? a.unidad : 'kg');
+            $('racionUnidad').innerHTML = unidadOptionsHtml(defaultUnidad(a), a ? a.tipo : 'otro');
         }
 
         function renderRacionModal() {
@@ -3059,7 +3071,7 @@
                 const rows = items.length ? items.map(r => {
                     const a = alimById(r.alimento_id);
                     return `<div class="flex items-center justify-between gap-2 py-1 border-t border-hipo-border/40 first:border-t-0">
-                        <span class="text-hipo-textMuted">${alimChip(a)} <span class="text-white">${esc(a ? a.nombre : '(alimento eliminado)')}</span>${r.nota ? ` <span class="italic">· ${esc(r.nota)}</span>` : ''}</span>
+                        <span class="text-hipo-textMuted">${alimChip(a)} <span class="text-white">${esc(alimLabel(a))}</span>${r.nota ? ` <span class="italic">· ${esc(r.nota)}</span>` : ''}</span>
                         <span class="shrink-0 flex items-center gap-2"><strong class="text-slate-200">${esc(fmtQty(r))}</strong>
                             <button type="button" onclick="editRacionItem(${r.id})" class="text-hipo-accent" aria-label="Editar">✏️</button>
                             <button type="button" onclick="deleteRacionItem(${r.id})" class="text-hipo-danger" aria-label="Quitar">🗑</button></span>
@@ -3087,7 +3099,7 @@
             $('racionItemId').value = r.id;
             $('racionComida').value = r.comida;
             $('racionAlimento').innerHTML = alimOptionsHtml(r.alimento_id);
-            $('racionUnidad').innerHTML = unidadOptionsHtml(r.unidad);
+            $('racionUnidad').innerHTML = unidadOptionsHtml(r.unidad, (alimById(r.alimento_id) || {}).tipo);
             $('racionCantidad').value = r.a_voluntad ? '' : r.cantidad;
             $('racionVoluntad').checked = !!r.a_voluntad;
             $('racionNota').value = r.nota || '';
@@ -3137,12 +3149,20 @@
         }
 
         // ---- Catálogo de alimentos (administrador)
+        function refreshCatalogoTipo(unidadSel) {
+            const $ = id => document.getElementById(id);
+            const info = tipoInfo($('catTipo').value);
+            $('catUnidad').innerHTML = unidadOptionsHtml(unidadSel || info.unidades[0], $('catTipo').value);
+            $('catMarca').placeholder = info.marca ? 'Marca (obligatoria)' : 'Marca (opcional)';
+        }
+
         function resetCatalogoForm() {
             const $ = id => document.getElementById(id);
             $('catId').value = '';
             $('catNombre').value = '';
-            $('catTipo').innerHTML = Object.keys(ALIM_TIPOS).map(k => `<option value="${k}">${ALIM_TIPOS[k].label}</option>`).join('');
-            $('catUnidad').innerHTML = unidadOptionsHtml('kg');
+            $('catMarca').value = '';
+            $('catTipo').innerHTML = Object.keys(ALIM_TIPOS).map(k => `<option value="${k}">${ALIM_TIPOS[k].full}</option>`).join('');
+            refreshCatalogoTipo();
             $('catFormTitle').textContent = '➕ Nuevo alimento';
             $('btnCatSave').textContent = 'Agregar';
             $('btnCatCancel').classList.add('hidden');
@@ -3155,7 +3175,7 @@
                 : alimentos.map(a => {
                     const usos = raciones.filter(r => r.alimento_id == a.id).length;
                     return `<div class="flex items-center justify-between gap-2 bg-hipo-bg p-2 rounded-xl border border-hipo-border">
-                        <span>${alimChip(a)} <span class="text-white font-bold">${esc(a.nombre)}</span> <span class="text-hipo-textMuted text-[10px]">· ${esc(a.unidad)}${usos ? ` · en ${usos} ración(es)` : ''}</span></span>
+                        <span>${alimChip(a)} <span class="text-white font-bold">${esc(a.nombre)}</span>${a.marca ? ` <span class="text-slate-300">· ${esc(a.marca)}</span>` : ''} <span class="text-hipo-textMuted text-[10px]">· ${esc(a.unidad)}${usos ? ` · en ${usos} ración(es)` : ''}</span></span>
                         <span class="shrink-0 flex items-center gap-2">
                             <button type="button" onclick="editAlimento(${a.id})" class="text-hipo-accent" aria-label="Editar">✏️</button>
                             <button type="button" onclick="deleteAlimento(${a.id})" class="text-hipo-danger" aria-label="Eliminar">🗑</button></span>
@@ -3176,8 +3196,9 @@
             const $ = id2 => document.getElementById(id2);
             $('catId').value = a.id;
             $('catNombre').value = a.nombre;
-            $('catTipo').value = a.tipo;
-            $('catUnidad').value = a.unidad;
+            $('catMarca').value = a.marca || '';
+            $('catTipo').value = ALIM_TIPO_ALIAS[a.tipo] || a.tipo;
+            refreshCatalogoTipo(a.unidad);
             $('catFormTitle').textContent = '✏️ Editar alimento';
             $('btnCatSave').textContent = 'Guardar cambios';
             $('btnCatCancel').classList.remove('hidden');
@@ -3204,13 +3225,18 @@
             const $ = id => document.getElementById(id);
             const nombre = $('catNombre').value.trim();
             if (!nombre) { alert("Escribe el nombre del alimento."); return; }
-            const payload = { nombre: nombre, tipo: $('catTipo').value, unidad: $('catUnidad').value };
+            const tipo = $('catTipo').value;
+            const marca = $('catMarca').value.trim();
+            if (tipoInfo(tipo).marca && !marca) { alert("Indica la marca: en pellet y suplementos cada marca es distinta."); return; }
+            const payload = { nombre: nombre, marca: marca || null, tipo: tipo, unidad: $('catUnidad').value };
             const id = $('catId').value;
             $('btnCatSave').disabled = true;
             const res = id ? await db.from('alimentos').update(payload).eq('id', id) : await db.from('alimentos').insert([payload]);
             $('btnCatSave').disabled = false;
             if (res.error) {
-                alert(res.error.code === '23505' ? "Ya existe un alimento con ese nombre." : "Error: " + res.error.message);
+                const m = String(res.error.message || '');
+                alert(res.error.code === '23505' ? "Ya existe un alimento con ese nombre y marca."
+                    : (/marca|alimentos_tipo_check/.test(m) ? "⚠️ Falta preparar la base de datos. Ejecuta el archivo 11_alimentos_marca.sql en Supabase y vuelve a intentar." : "Error: " + m));
                 return;
             }
             await fetchCloudData();
@@ -3240,7 +3266,7 @@
                     const items = racionItemsOf(h.id, hojaComida);
                     const rows = items.length ? items.map(r => {
                         const a = alimById(r.alimento_id);
-                        return `<div class="flex justify-between gap-2 text-hipo-textMuted pl-2"><span>${esc(a ? a.nombre : '(alimento eliminado)')}${r.nota ? ` <span class="italic">· ${esc(r.nota)}</span>` : ''}</span><strong class="text-slate-200 shrink-0">${esc(fmtQty(r))}</strong></div>`;
+                        return `<div class="flex justify-between gap-2 text-hipo-textMuted pl-2"><span>${esc(alimLabel(a))}${r.nota ? ` <span class="italic">· ${esc(r.nota)}</span>` : ''}</span><strong class="text-slate-200 shrink-0">${esc(fmtQty(r))}</strong></div>`;
                     }).join('') : '<div class="text-hipo-textMuted pl-2">—</div>';
                     return `<div class="bg-hipo-bg p-2.5 rounded-xl border border-hipo-border space-y-0.5"><div class="text-white font-bold">${esc(h.name)} <span class="text-[10px] text-hipo-textMuted font-normal">${esc(h.box)}</span></div>${rows}</div>`;
                 }).join('');
@@ -3256,7 +3282,7 @@
                         const k = r.alimento_id + '|' + r.unidad;
                         t[k] = (t[k] || 0) + Number(r.cantidad);
                     }));
-                    const lines = Object.keys(t).map(k => { const [id, u] = k.split('|'); const a = alimById(id); return { n: a ? a.nombre : '(eliminado)', q: String(Math.round(t[k] * 100) / 100).replace('.', ',') + ' ' + u }; })
+                    const lines = Object.keys(t).map(k => { const [id, u] = k.split('|'); const a = alimById(id); return { n: a ? alimLabel(a) : '(eliminado)', q: String(Math.round(t[k] * 100) / 100).replace('.', ',') + ' ' + u }; })
                         .sort((x, y) => x.n.localeCompare(y.n));
                     return { lines, volun };
                 };
@@ -3279,12 +3305,13 @@
             $('racionModal').addEventListener('click', (e) => { if (e.target === $('racionModal')) $('racionModal').classList.add('hidden'); });
             $('racionForm').addEventListener('submit', saveRacionItem);
             $('btnRacionCancel').addEventListener('click', () => { resetRacionForm(); });
-            $('racionAlimento').addEventListener('change', () => { const a = alimById($('racionAlimento').value); if (a) $('racionUnidad').value = a.unidad; });
+            $('racionAlimento').addEventListener('change', () => { const a = alimById($('racionAlimento').value); if (a) $('racionUnidad').innerHTML = unidadOptionsHtml(defaultUnidad(a), a.tipo); });
             $('racionVoluntad').addEventListener('change', () => { if ($('racionVoluntad').checked) $('racionCantidad').value = ''; });
             $('btnRacionACatalogo').addEventListener('click', () => window.openCatalogo());
             $('btnCloseCatalogo').addEventListener('click', () => $('catalogoModal').classList.add('hidden'));
             $('catalogoModal').addEventListener('click', (e) => { if (e.target === $('catalogoModal')) $('catalogoModal').classList.add('hidden'); });
             $('catalogoForm').addEventListener('submit', saveAlimento);
+            $('catTipo').addEventListener('change', () => refreshCatalogoTipo());
             $('btnCatCancel').addEventListener('click', resetCatalogoForm);
             $('btnAbrirRacion').addEventListener('click', () => { const id = dom.hFormId.value; if (!id) { alert("Guarda primero el caballo para armar su ración."); return; } window.openRacionModal(id); });
             $('btnEditRacionDetail').addEventListener('click', () => { if (activeHorseId != null) window.openRacionModal(activeHorseId); });
